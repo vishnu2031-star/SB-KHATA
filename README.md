@@ -1,4 +1,3 @@
-# SB-KHATA
 <!DOCTYPE html>
 <html lang="en">
 <head>
