@@ -7,6 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="SB KHATA" />
   <title>SB KHATA — Customers, Suppliers &amp; UPI Ledger</title>
+  <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect x='4' y='4' width='112' height='112' rx='26' fill='%23ffffff' stroke='%23162b49' stroke-width='4'/%3E%3Cpath d='M22 30 C38 30 50 35 60 44 L60 94 C50 86 38 82 22 82 Z' fill='none' stroke='%23162b49' stroke-width='5' stroke-linejoin='round'/%3E%3Cpath d='M98 30 C82 30 70 35 60 44 L60 94 C70 86 82 82 98 82 Z' fill='none' stroke='%2316a34a' stroke-width='5' stroke-linejoin='round'/%3E%3Ctext x='41' y='67' text-anchor='middle' font-family='sans-serif' font-size='34' font-weight='900' fill='%23162b49'%3ES%3C/text%3E%3Ctext x='79' y='67' text-anchor='middle' font-family='sans-serif' font-size='34' font-weight='900' fill='%23f59e0b'%3EB%3C/text%3E%3Cpath d='M48 62 L58 72 L78 48' fill='none' stroke='%2316a34a' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
@@ -99,7 +100,6 @@
     const DATA_KEY = 'sb_khata_customers_v1';
     const SETTINGS_KEY = 'sb_khata_settings_v1';
 
-    // Load & migrate older entries to include role ('CUSTOMER' | 'SUPPLIER')
     let parties = (JSON.parse(localStorage.getItem(DATA_KEY) || '[]')).map(p => ({
       role: 'CUSTOMER',
       upiId: '',
@@ -107,11 +107,11 @@
     }));
     let settings = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{"shopName":"SB KHATA","upiId":""}');
 
-    let activeTab = 'CUSTOMER';   // 'CUSTOMER' | 'SUPPLIER'
-    let bottomNav = 'PARTIES';    // 'PARTIES' | 'UPI'
+    let activeTab = 'CUSTOMER';
+    let bottomNav = 'PARTIES';
     let selectedId = null;
     let searchQuery = '';
-    let filterMode = 'ALL';       // 'ALL' | 'GET' | 'GIVE'
+    let filterMode = 'ALL';
     let formRole = 'CUSTOMER';
     let currentEntryType = 'GAVE';
     let upiEntryType = 'GOT';
@@ -234,19 +234,15 @@
       const sms = document.getElementById('upiSmsInput').value.trim();
       if (!sms) return;
 
-      // Extract amount: Rs. 1,500.00 / INR 500 / ₹250
       const amtMatch = sms.match(/(?:rs\.?|inr|₹)\s*([0-9,]+(?:\.[0-9]{1,2})?)/i) || sms.match(/\b([0-9,]+(?:\.[0-9]{1,2})?)\b/);
       if (amtMatch) document.getElementById('upiAmount').value = amtMatch[1].replace(/,/g, '');
 
-      // Detect credit vs debit
       if (/\b(credited|received|deposited|got)\b/i.test(sms)) setUpiType('GOT');
       else if (/\b(debited|paid|sent|transferred|withdrawn)\b/i.test(sms)) setUpiType('GAVE');
 
-      // Extract UTR / Ref number
       const refMatch = sms.match(/(?:utr|ref(?:\s*no\.?)?|upi\s*id|txn)\s*[:#-]?\s*([A-Za-z0-9]{6,22})/i);
       if (refMatch) document.getElementById('upiRef').value = refMatch[1];
 
-      // Try matching an existing party name in the SMS
       const lowerSms = sms.toLowerCase();
       const matched = parties.find(p => p.name.length >= 2 && lowerSms.includes(p.name.toLowerCase()));
       const sel = document.getElementById('upiPartySelect');
@@ -482,7 +478,6 @@
       const app = document.getElementById('app');
       const activeParty = parties.find(p => p.id === selectedId);
 
-      // 1. Party Detail View
       if (activeParty) {
         const bal = calcBal(activeParty.transactions);
         const balColor = bal > 0 ? 'text-emerald-600' : bal < 0 ? 'text-rose-600' : 'text-slate-500';
@@ -553,7 +548,6 @@
         return;
       }
 
-      // 2. UPI Ledger View (Bottom Tab = UPI)
       if (bottomNav === 'UPI') {
         const upiEntries = [];
         parties.forEach(p => {
@@ -625,7 +619,6 @@
         return;
       }
 
-      // 3. Main Parties View (CUSTOMERS / SUPPLIERS tabs like screenshot)
       const tabParties = parties.filter(p => p.role === activeTab);
       let willGet = 0, willGive = 0;
       tabParties.forEach(p => {
@@ -658,7 +651,6 @@
             </div>
           </div>
 
-          <!-- CUSTOMERS / SUPPLIERS Tabs -->
           <div class="flex px-4 text-xs font-bold tracking-wider">
             <button onclick="switchTab('CUSTOMER')" class="mr-6 border-b-2 py-2.5 ${activeTab === 'CUSTOMER' ? 'border-amber-400 text-white' : 'border-transparent text-blue-200'}">
               CUSTOMERS (${parties.filter(p => p.role === 'CUSTOMER').length})
@@ -668,7 +660,6 @@
             </button>
           </div>
 
-          <!-- Summary Card -->
           <div class="px-3 pb-3">
             <div class="grid grid-cols-3 items-center divide-x divide-slate-200 rounded-xl bg-white py-3 text-center text-slate-800 shadow-sm">
               <div>
@@ -689,7 +680,6 @@
         </header>
 
         <main class="flex-1 bg-white pb-32">
-          <!-- Search & Filter -->
           <div class="border-b border-slate-100 bg-slate-50 px-3 py-2.5">
             <input id="searchBox" type="text" value="${esc(searchQuery)}" placeholder="Search ${activeTab === 'CUSTOMER' ? 'Customer' : 'Supplier'}..."
               class="mb-2 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm focus:border-blue-600 focus:outline-none" />
@@ -702,7 +692,6 @@
             </div>
           </div>
 
-          <!-- List Rows -->
           ${list.length === 0 ? `
             <div class="p-10 text-center">
               <p class="font-semibold text-slate-700">No ${activeTab === 'CUSTOMER' ? 'customers' : 'suppliers'} yet</p>
@@ -736,7 +725,6 @@
           `}
         </main>
 
-        <!-- Floating Add Button -->
         <button onclick="openAddParty()" class="fixed right-4 bottom-16 z-20 rounded-full bg-[#0d7477] px-5 py-3 text-xs font-extrabold tracking-wide text-white shadow-lg hover:bg-teal-800">
           + ADD ${activeTab}
         </button>
@@ -769,6 +757,10 @@
     }
 
     render();
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js');
+    }
   </script>
 </body>
 </html>
