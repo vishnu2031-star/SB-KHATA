@@ -3,25 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0f766e" />
+  <meta name="theme-color" content="#0b4ea2" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="SB KHATA" />
-  <title>SB KHATA — Digital Ledger</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230f766e'/%3E%3Ctext x='50' y='56' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='54' font-weight='700' fill='white'%3E₹%3C/text%3E%3C/svg%3E" />
+  <title>SB KHATA — Customers, Suppliers &amp; UPI Ledger</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect x='4' y='4' width='112' height='112' rx='26' fill='%23ffffff' stroke='%23162b49' stroke-width='4'/%3E%3Cpath d='M22 30 C38 30 50 35 60 44 L60 94 C50 86 38 82 22 82 Z' fill='none' stroke='%23162b49' stroke-width='5' stroke-linejoin='round'/%3E%3Cpath d='M98 30 C82 30 70 35 60 44 L60 94 C70 86 82 82 98 82 Z' fill='none' stroke='%2316a34a' stroke-width='5' stroke-linejoin='round'/%3E%3Ctext x='41' y='67' text-anchor='middle' font-family='sans-serif' font-size='34' font-weight='900' fill='%23162b49'%3ES%3C/text%3E%3Ctext x='79' y='67' text-anchor='middle' font-family='sans-serif' font-size='34' font-weight='900' fill='%23f59e0b'%3EB%3C/text%3E%3Cpath d='M48 62 L58 72 L78 48' fill='none' stroke='%2316a34a' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-slate-100 text-slate-900 antialiased">
   <div id="app" class="mx-auto flex min-h-screen max-w-md flex-col bg-slate-50 shadow-md"></div>
 
-  <!-- Add Customer Modal -->
-  <div id="customerModal" class="fixed inset-0 z-30 hidden items-end justify-center bg-black/50 sm:items-center">
-    <form id="customerForm" class="w-full max-w-md rounded-t-3xl bg-white p-5 sm:rounded-3xl">
-      <h2 class="mb-4 text-lg font-bold">Add New Customer</h2>
-      <input id="custName" type="text" required placeholder="Customer Name" class="mb-3 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none" />
-      <input id="custPhone" type="tel" placeholder="WhatsApp Number (10 digits, optional)" class="mb-4 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none" />
+  <!-- Add Party (Customer / Supplier) Modal -->
+  <div id="partyModal" class="fixed inset-0 z-30 hidden items-end justify-center bg-black/50 sm:items-center">
+    <form id="partyForm" class="w-full max-w-md rounded-t-3xl bg-white p-5 sm:rounded-3xl">
+      <h2 id="partyModalTitle" class="mb-4 text-lg font-bold">Add Customer</h2>
+      <div class="mb-3 flex gap-2">
+        <button type="button" id="roleBtnCustomer" onclick="setFormRole('CUSTOMER')" class="flex-1 rounded-xl border py-2 text-xs font-bold">CUSTOMER</button>
+        <button type="button" id="roleBtnSupplier" onclick="setFormRole('SUPPLIER')" class="flex-1 rounded-xl border py-2 text-xs font-bold">SUPPLIER</button>
+      </div>
+      <input id="partyName" type="text" required placeholder="Full Name / Business Name" class="mb-3 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-700 focus:outline-none" />
+      <input id="partyPhone" type="tel" placeholder="WhatsApp Number (10 digits, optional)" class="mb-3 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-700 focus:outline-none" />
+      <input id="partyUpi" type="text" placeholder="Their UPI ID (optional, e.g. name@okaxis)" class="mb-4 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-700 focus:outline-none" />
       <div class="flex gap-2">
-        <button type="button" onclick="closeModal('customerModal')" class="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-medium">Cancel</button>
-        <button type="submit" class="flex-1 rounded-xl bg-teal-700 py-2.5 text-sm font-semibold text-white">Save Customer</button>
+        <button type="button" onclick="closeModal('partyModal')" class="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-medium">Cancel</button>
+        <button type="submit" class="flex-1 rounded-xl bg-blue-700 py-2.5 text-sm font-semibold text-white">Save</button>
       </div>
     </form>
   </div>
@@ -30,11 +35,47 @@
   <div id="entryModal" class="fixed inset-0 z-30 hidden items-end justify-center bg-black/50 sm:items-center">
     <form id="entryForm" class="w-full max-w-md rounded-t-3xl bg-white p-5 sm:rounded-3xl">
       <h2 id="entryModalTitle" class="mb-4 text-lg font-bold">Add Entry</h2>
-      <input id="entryAmount" type="number" step="0.01" min="0.01" required placeholder="Amount in ₹" class="mb-3 w-full rounded-xl border border-slate-200 px-3.5 py-3 text-xl font-bold focus:border-teal-600 focus:outline-none" />
-      <input id="entryNote" type="text" placeholder="Item / Note (optional)" class="mb-4 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none" />
+      <input id="entryAmount" type="number" step="0.01" min="0.01" required placeholder="Amount in ₹" class="mb-3 w-full rounded-xl border border-slate-200 px-3.5 py-3 text-xl font-bold focus:border-blue-700 focus:outline-none" />
+      <input id="entryNote" type="text" placeholder="Item / Note (optional)" class="mb-3 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-700 focus:outline-none" />
+      <div class="mb-3 flex items-center gap-2">
+        <label class="flex items-center gap-2 text-xs font-semibold text-slate-600">
+          <input id="entryIsUpi" type="checkbox" class="h-4 w-4 rounded accent-blue-700" onchange="toggleUtrField()" />
+          Mark as UPI Transaction
+        </label>
+      </div>
+      <input id="entryUtr" type="text" placeholder="UPI Ref / UTR Number (optional)" class="mb-4 hidden w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-700 focus:outline-none" />
       <div class="flex gap-2">
         <button type="button" onclick="closeModal('entryModal')" class="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-medium">Cancel</button>
         <button id="entrySubmitBtn" type="submit" class="flex-1 rounded-xl py-2.5 text-sm font-semibold text-white">Save Entry</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Smart UPI SMS / Direct UPI Recorder Modal -->
+  <div id="upiModal" class="fixed inset-0 z-30 hidden items-end justify-center bg-black/50 sm:items-center">
+    <form id="upiForm" class="w-full max-w-md rounded-t-3xl bg-white p-5 sm:rounded-3xl">
+      <h2 class="mb-1 text-lg font-bold">Record UPI Transaction</h2>
+      <p class="mb-3 text-xs text-slate-500">Paste any bank/GPay/PhonePe SMS to auto-fill, or enter details below.</p>
+      <textarea id="upiSmsInput" rows="2" placeholder="Paste UPI SMS here (e.g. 'Rs. 1,250 credited via UPI from Ramesh Ref 432198')" oninput="parseUpiSms()" class="mb-3 w-full rounded-xl border border-blue-200 bg-blue-50/50 p-2.5 text-xs focus:border-blue-600 focus:outline-none"></textarea>
+
+      <div class="mb-3 flex gap-2">
+        <button type="button" id="upiTypeGot" onclick="setUpiType('GOT')" class="flex-1 rounded-xl border py-2 text-xs font-bold">RECEIVED (YOU GOT)</button>
+        <button type="button" id="upiTypeGave" onclick="setUpiType('GAVE')" class="flex-1 rounded-xl border py-2 text-xs font-bold">PAID (YOU GAVE)</button>
+      </div>
+
+      <select id="upiPartySelect" class="mb-3 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm focus:border-blue-700 focus:outline-none"></select>
+      <input id="upiNewPartyName" type="text" placeholder="Or type new party name..." class="mb-3 hidden w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm" />
+
+      <div class="mb-3 grid grid-cols-2 gap-2">
+        <input id="upiAmount" type="number" step="0.01" min="0.01" required placeholder="Amount ₹" class="rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-bold" />
+        <input id="upiRef" type="text" placeholder="UTR / Ref No." class="rounded-xl border border-slate-200 px-3 py-2.5 text-sm" />
+      </div>
+      <input id="upiNote" type="text" placeholder="Note (e.g. UPI Payment)" class="mb-4 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm" />
+
+      <div class="flex gap-2">
+        <button type="button" onclick="closeModal('upiModal')" class="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-medium">Cancel</button>
+        <button type="button" id="upiLaunchPayBtn" onclick="launchUpiPayApp()" class="hidden rounded-xl bg-amber-500 px-3 py-2.5 text-xs font-bold text-white">Pay Now</button>
+        <button type="submit" class="flex-1 rounded-xl bg-blue-700 py-2.5 text-sm font-semibold text-white">Save to Ledger</button>
       </div>
     </form>
   </div>
@@ -44,12 +85,12 @@
     <form id="settingsForm" class="w-full max-w-md rounded-t-3xl bg-white p-5 sm:rounded-3xl">
       <h2 class="mb-4 text-lg font-bold">SB KHATA Settings</h2>
       <label class="mb-1 block text-xs font-medium text-slate-500">Business / Shop Name</label>
-      <input id="shopNameInput" type="text" placeholder="SB KHATA" class="mb-3 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none" />
-      <label class="mb-1 block text-xs font-medium text-slate-500">Your UPI ID (for WhatsApp payment links)</label>
-      <input id="upiIdInput" type="text" placeholder="yourname@okaxis" class="mb-4 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none" />
+      <input id="shopNameInput" type="text" placeholder="SB KHATA" class="mb-3 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm" />
+      <label class="mb-1 block text-xs font-medium text-slate-500">Your UPI ID (for WhatsApp payment reminders)</label>
+      <input id="upiIdInput" type="text" placeholder="yourname@okaxis" class="mb-4 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm" />
       <div class="flex gap-2">
         <button type="button" onclick="closeModal('settingsModal')" class="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-medium">Close</button>
-        <button type="submit" class="flex-1 rounded-xl bg-teal-700 py-2.5 text-sm font-semibold text-white">Save Settings</button>
+        <button type="submit" class="flex-1 rounded-xl bg-blue-700 py-2.5 text-sm font-semibold text-white">Save Settings</button>
       </div>
     </form>
   </div>
@@ -58,19 +99,56 @@
     const DATA_KEY = 'sb_khata_customers_v1';
     const SETTINGS_KEY = 'sb_khata_settings_v1';
 
-    let customers = JSON.parse(localStorage.getItem(DATA_KEY) || '[]');
+    // Load & migrate older entries to include role ('CUSTOMER' | 'SUPPLIER')
+    let parties = (JSON.parse(localStorage.getItem(DATA_KEY) || '[]')).map(p => ({
+      role: 'CUSTOMER',
+      upiId: '',
+      ...p
+    }));
     let settings = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{"shopName":"SB KHATA","upiId":""}');
+
+    let activeTab = 'CUSTOMER';   // 'CUSTOMER' | 'SUPPLIER'
+    let bottomNav = 'PARTIES';    // 'PARTIES' | 'UPI'
     let selectedId = null;
     let searchQuery = '';
-    let filterMode = 'ALL'; // ALL | GET | GIVE
+    let filterMode = 'ALL';       // 'ALL' | 'GET' | 'GIVE'
+    let formRole = 'CUSTOMER';
     let currentEntryType = 'GAVE';
+    let upiEntryType = 'GOT';
     let isListening = false;
 
-    const saveData = () => localStorage.setItem(DATA_KEY, JSON.stringify(customers));
+    const saveData = () => localStorage.setItem(DATA_KEY, JSON.stringify(parties));
     const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
     const esc = (s = '') => String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
     const fmt = (n) => Number(n || 0).toLocaleString('en-IN');
     const calcBal = (txs) => txs.reduce((sum, t) => t.type === 'GAVE' ? sum + Number(t.amount) : sum - Number(t.amount), 0);
+
+    const SB_LOGO_SVG = `
+      <svg viewBox="0 0 120 120" class="h-9 w-9 shrink-0 rounded-xl bg-white p-0.5 shadow-xs">
+        <rect x="3" y="3" width="114" height="114" rx="24" fill="#ffffff" stroke="#162b49" stroke-width="4"/>
+        <path d="M22 30 C38 30 50 35 60 44 L60 94 C50 86 38 82 22 82 Z" fill="none" stroke="#162b49" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M98 30 C82 30 70 35 60 44 L60 94 C70 86 82 82 98 82 Z" fill="none" stroke="#16a34a" stroke-width="5" stroke-linejoin="round"/>
+        <text x="41" y="68" text-anchor="middle" font-family="system-ui,sans-serif" font-size="34" font-weight="900" fill="#162b49">S</text>
+        <text x="79" y="68" text-anchor="middle" font-family="system-ui,sans-serif" font-size="34" font-weight="900" fill="#f59e0b">B</text>
+        <path d="M47 62 L58 73 L79 47" fill="none" stroke="#16a34a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    `;
+
+    function getInitials(name = '') {
+      const parts = name.trim().split(/\s+/).filter(Boolean);
+      if (!parts.length) return '?';
+      return (parts.length === 1 ? parts[0].slice(0, 2) : parts[0][0] + parts[1][0]).toUpperCase();
+    }
+
+    function timeAgo(iso) {
+      if (!iso) return 'No entries yet';
+      const diff = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+      if (diff < 60) return 'Just now';
+      if (diff < 3600) return `${Math.floor(diff / 60)} min ago`;
+      if (diff < 86400) return `${Math.floor(diff / 3600)} hours ago`;
+      if (diff < 604800) return `${Math.floor(diff / 86400)} days ago`;
+      return `${Math.floor(diff / 604800)} weeks ago`;
+    }
 
     function openModal(id) {
       const el = document.getElementById(id);
@@ -84,22 +162,120 @@
       el.classList.remove('flex');
     }
 
-    function openAddCustomer() {
-      document.getElementById('custName').value = '';
-      document.getElementById('custPhone').value = '';
-      openModal('customerModal');
-      setTimeout(() => document.getElementById('custName').focus(), 50);
+    function setFormRole(role) {
+      formRole = role;
+      document.getElementById('partyModalTitle').textContent = role === 'CUSTOMER' ? 'Add New Customer' : 'Add New Supplier';
+      document.getElementById('roleBtnCustomer').className = `flex-1 rounded-xl border py-2 text-xs font-bold ${role === 'CUSTOMER' ? 'bg-blue-700 text-white border-blue-700' : 'bg-white text-slate-600 border-slate-200'}`;
+      document.getElementById('roleBtnSupplier').className = `flex-1 rounded-xl border py-2 text-xs font-bold ${role === 'SUPPLIER' ? 'bg-blue-700 text-white border-blue-700' : 'bg-white text-slate-600 border-slate-200'}`;
     }
 
-    function openEntryModal(type, prefillAmt = '', prefillNote = '') {
+    function openAddParty() {
+      document.getElementById('partyName').value = '';
+      document.getElementById('partyPhone').value = '';
+      document.getElementById('partyUpi').value = '';
+      setFormRole(activeTab);
+      openModal('partyModal');
+      setTimeout(() => document.getElementById('partyName').focus(), 50);
+    }
+
+    function toggleUtrField() {
+      const checked = document.getElementById('entryIsUpi').checked;
+      document.getElementById('entryUtr').classList.toggle('hidden', !checked);
+    }
+
+    function openEntryModal(type, prefillAmt = '', prefillNote = '', isUpi = false) {
       currentEntryType = type;
-      document.getElementById('entryModalTitle').textContent = type === 'GAVE' ? 'You Gave (Udhaar)' : 'You Got (Payment)';
-      const btn = document.getElementById('entrySubmitBtn');
-      btn.className = `flex-1 rounded-xl py-2.5 text-sm font-semibold text-white ${type === 'GAVE' ? 'bg-rose-600' : 'bg-emerald-600'}`;
+      document.getElementById('entryModalTitle').textContent = type === 'GAVE' ? 'You Gave (Udhaar / Paid)' : 'You Got (Payment Received)';
+      document.getElementById('entrySubmitBtn').className = `flex-1 rounded-xl py-2.5 text-sm font-semibold text-white ${type === 'GAVE' ? 'bg-rose-600' : 'bg-emerald-600'}`;
       document.getElementById('entryAmount').value = prefillAmt;
       document.getElementById('entryNote').value = prefillNote;
+      document.getElementById('entryIsUpi').checked = isUpi;
+      document.getElementById('entryUtr').value = '';
+      toggleUtrField();
       openModal('entryModal');
       setTimeout(() => document.getElementById('entryAmount').focus(), 50);
+    }
+
+    function setUpiType(type) {
+      upiEntryType = type;
+      document.getElementById('upiTypeGot').className = `flex-1 rounded-xl border py-2 text-xs font-bold ${type === 'GOT' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'}`;
+      document.getElementById('upiTypeGave').className = `flex-1 rounded-xl border py-2 text-xs font-bold ${type === 'GAVE' ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-slate-600 border-slate-200'}`;
+      updatePayBtnVisibility();
+    }
+
+    function updatePayBtnVisibility() {
+      const selId = document.getElementById('upiPartySelect').value;
+      const party = parties.find(p => p.id === selId);
+      const showPay = upiEntryType === 'GAVE' && party && party.upiId;
+      document.getElementById('upiLaunchPayBtn').classList.toggle('hidden', !showPay);
+      document.getElementById('upiNewPartyName').classList.toggle('hidden', selId !== '__NEW__');
+    }
+
+    function openUpiModal(preselectId = null) {
+      document.getElementById('upiSmsInput').value = '';
+      document.getElementById('upiAmount').value = '';
+      document.getElementById('upiRef').value = '';
+      document.getElementById('upiNote').value = 'UPI Payment';
+      document.getElementById('upiNewPartyName').value = '';
+
+      const sel = document.getElementById('upiPartySelect');
+      sel.innerHTML = [
+        ...parties.map(p => `<option value="${p.id}">${esc(p.name)} (${p.role === 'SUPPLIER' ? 'Supplier' : 'Customer'})</option>`),
+        `<option value="__NEW__">+ Create New ${activeTab === 'SUPPLIER' ? 'Supplier' : 'Customer'}</option>`
+      ].join('');
+      sel.value = preselectId || (parties[0]?.id || '__NEW__');
+      sel.onchange = updatePayBtnVisibility;
+
+      setUpiType(activeTab === 'SUPPLIER' ? 'GAVE' : 'GOT');
+      openModal('upiModal');
+    }
+
+    function parseUpiSms() {
+      const sms = document.getElementById('upiSmsInput').value.trim();
+      if (!sms) return;
+
+      // Extract amount: Rs. 1,500.00 / INR 500 / ₹250
+      const amtMatch = sms.match(/(?:rs\.?|inr|₹)\s*([0-9,]+(?:\.[0-9]{1,2})?)/i) || sms.match(/\b([0-9,]+(?:\.[0-9]{1,2})?)\b/);
+      if (amtMatch) document.getElementById('upiAmount').value = amtMatch[1].replace(/,/g, '');
+
+      // Detect credit vs debit
+      if (/\b(credited|received|deposited|got)\b/i.test(sms)) setUpiType('GOT');
+      else if (/\b(debited|paid|sent|transferred|withdrawn)\b/i.test(sms)) setUpiType('GAVE');
+
+      // Extract UTR / Ref number
+      const refMatch = sms.match(/(?:utr|ref(?:\s*no\.?)?|upi\s*id|txn)\s*[:#-]?\s*([A-Za-z0-9]{6,22})/i);
+      if (refMatch) document.getElementById('upiRef').value = refMatch[1];
+
+      // Try matching an existing party name in the SMS
+      const lowerSms = sms.toLowerCase();
+      const matched = parties.find(p => p.name.length >= 2 && lowerSms.includes(p.name.toLowerCase()));
+      const sel = document.getElementById('upiPartySelect');
+      if (matched) {
+        sel.value = matched.id;
+      } else {
+        const nameMatch = sms.match(/(?:from|to|by)\s+([A-Za-z][A-Za-z\s]{1,24}?)(?:\s+(?:via|on|ref|utr|upi|a\/c|acct)|\s*[.,]|$)/i);
+        if (nameMatch) {
+          sel.value = '__NEW__';
+          document.getElementById('upiNewPartyName').value = nameMatch[1].trim();
+        }
+      }
+      document.getElementById('upiNote').value = refMatch ? `UPI Ref ${refMatch[1]}` : 'UPI Transaction';
+      updatePayBtnVisibility();
+    }
+
+    function launchUpiPayApp() {
+      const selId = document.getElementById('upiPartySelect').value;
+      const party = parties.find(p => p.id === selId);
+      const amt = Number(document.getElementById('upiAmount').value || 0);
+      if (!party?.upiId) return alert('Add a UPI ID for this party first.');
+      const params = new URLSearchParams({
+        pa: party.upiId.trim(),
+        pn: party.name,
+        cu: 'INR',
+        tn: document.getElementById('upiNote').value || 'SB KHATA Payment'
+      });
+      if (amt > 0) params.set('am', amt.toFixed(2));
+      window.location.href = `upi://pay?${params.toString()}`;
     }
 
     function openSettings() {
@@ -108,7 +284,21 @@
       openModal('settingsModal');
     }
 
-    function selectCustomer(id) {
+    function switchTab(tab) {
+      activeTab = tab;
+      bottomNav = 'PARTIES';
+      selectedId = null;
+      filterMode = 'ALL';
+      render();
+    }
+
+    function switchBottomNav(nav) {
+      bottomNav = nav;
+      selectedId = null;
+      render();
+    }
+
+    function selectParty(id) {
       selectedId = id;
       render();
     }
@@ -118,28 +308,28 @@
       render();
     }
 
-    function deleteCustomer(id) {
-      if (!confirm('Delete this customer and all their entries?')) return;
-      customers = customers.filter(c => c.id !== id);
+    function deleteParty(id) {
+      if (!confirm('Delete this party and all their entries?')) return;
+      parties = parties.filter(p => p.id !== id);
       selectedId = null;
       saveData();
       render();
     }
 
-    function deleteTransaction(txId) {
-      customers = customers.map(c =>
-        c.id === selectedId ? { ...c, transactions: c.transactions.filter(t => t.id !== txId) } : c
+    function deleteTransaction(partyId, txId) {
+      parties = parties.map(p =>
+        p.id === partyId ? { ...p, transactions: p.transactions.filter(t => t.id !== txId) } : p
       );
       saveData();
       render();
     }
 
     function sendWhatsAppReminder() {
-      const c = customers.find(x => x.id === selectedId);
-      if (!c) return;
-      const bal = calcBal(c.transactions);
+      const p = parties.find(x => x.id === selectedId);
+      if (!p) return;
+      const bal = calcBal(p.transactions);
       if (bal <= 0) return;
-      const digits = (c.phone || '').replace(/\D/g, '');
+      const digits = (p.phone || '').replace(/\D/g, '');
       const fullPhone = digits.length === 10 ? '91' + digits : digits;
       let upiLine = '';
       if (settings.upiId) {
@@ -148,39 +338,41 @@
           pn: settings.shopName || 'SB KHATA',
           am: bal.toFixed(2),
           cu: 'INR',
-          tn: `SB KHATA - ${c.name}`
+          tn: `SB KHATA - ${p.name}`
         });
         upiLine = `\nPay via UPI: upi://pay?${upiParams.toString()}\nUPI ID: ${settings.upiId.trim()}`;
       }
-      const msg = `Namaste ${c.name},\nReminder from ${settings.shopName || 'SB KHATA'}: your pending balance is ₹${fmt(bal)}.${upiLine}\nThank you!`;
+      const msg = `Namaste ${p.name},\nReminder from ${settings.shopName || 'SB KHATA'}: your pending balance is ₹${fmt(bal)}.${upiLine}\nThank you!`;
       window.open(`https://wa.me/${fullPhone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
     }
 
-    function exportCsv() {
-      const c = customers.find(x => x.id === selectedId);
-      if (!c) return;
-      const rows = [
-        ['Date', 'Type', 'Amount (INR)', 'Note'],
-        ...c.transactions.map(t => [
-          new Date(t.date).toLocaleString('en-IN'),
-          t.type === 'GAVE' ? 'You Gave (Udhaar)' : 'You Got (Jama)',
-          t.amount,
-          `"${(t.note || '').replace(/"/g, '""')}"`
-        ])
-      ];
+    function exportReportCsv(partyOnly = null) {
+      const rows = [['Party', 'Category', 'Date', 'Type', 'Mode', 'UTR / Ref', 'Amount (INR)', 'Note']];
+      const source = partyOnly ? [partyOnly] : parties.filter(p => p.role === activeTab);
+      source.forEach(p => {
+        p.transactions.forEach(t => {
+          rows.push([
+            `"${p.name.replace(/"/g, '""')}"`,
+            p.role,
+            new Date(t.date).toLocaleString('en-IN'),
+            t.type === 'GAVE' ? 'You Gave' : 'You Got',
+            t.mode || 'CASH',
+            t.utr || '',
+            t.amount,
+            `"${(t.note || '').replace(/"/g, '""')}"`
+          ]);
+        });
+      });
       const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `${c.name.replace(/\s+/g, '_')}_SB_KHATA.csv`;
+      a.download = partyOnly ? `${partyOnly.name.replace(/\s+/g, '_')}_SB_KHATA.csv` : `SB_KHATA_${activeTab}_REPORT.csv`;
       a.click();
     }
 
     function startVoiceEntry() {
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRecognition) {
-        alert('Voice entry works best in Google Chrome or Edge.');
-        return;
-      }
+      if (!SpeechRecognition) return alert('Voice entry works best in Google Chrome.');
       const rec = new SpeechRecognition();
       rec.lang = 'en-IN';
       rec.interimResults = false;
@@ -192,6 +384,7 @@
         const amtMatch = text.match(/\d+(?:\.\d+)?/);
         const amt = amtMatch ? amtMatch[0] : '';
         const isGot = /\b(got|received|paid|jama|mila|liya)\b/i.test(text);
+        const isUpi = /\b(upi|gpay|phonepe|paytm|online)\b/i.test(text);
         const note = text
           .replace(/\d+(?:\.\d+)?/, '')
           .replace(/\b(rupees|rs|inr|gave|got|received|paid|udhaar|jama|diya|mila|liya)\b/gi, '')
@@ -199,22 +392,24 @@
           .trim();
         isListening = false;
         render();
-        openEntryModal(isGot ? 'GOT' : 'GAVE', amt, note || text);
+        openEntryModal(isGot ? 'GOT' : 'GAVE', amt, note || text, isUpi);
       };
       rec.onerror = () => { isListening = false; render(); };
       rec.onend = () => { isListening = false; render(); };
       rec.start();
     }
 
-    document.getElementById('customerForm').addEventListener('submit', (e) => {
+    document.getElementById('partyForm').addEventListener('submit', (e) => {
       e.preventDefault();
-      const name = document.getElementById('custName').value.trim();
-      const phone = document.getElementById('custPhone').value.trim();
+      const name = document.getElementById('partyName').value.trim();
+      const phone = document.getElementById('partyPhone').value.trim();
+      const upiId = document.getElementById('partyUpi').value.trim();
       if (!name) return;
-      const created = { id: 'c_' + Date.now(), name, phone, transactions: [] };
-      customers.unshift(created);
+      const created = { id: 'p_' + Date.now(), role: formRole, name, phone, upiId, transactions: [] };
+      parties.unshift(created);
+      activeTab = formRole;
       saveData();
-      closeModal('customerModal');
+      closeModal('partyModal');
       selectedId = created.id;
       render();
     });
@@ -223,11 +418,54 @@
       e.preventDefault();
       const amount = Number(document.getElementById('entryAmount').value);
       const note = document.getElementById('entryNote').value.trim();
+      const isUpi = document.getElementById('entryIsUpi').checked;
+      const utr = document.getElementById('entryUtr').value.trim();
       if (!amount || amount <= 0 || !selectedId) return;
-      const tx = { id: 't_' + Date.now(), type: currentEntryType, amount, note, date: new Date().toISOString() };
-      customers = customers.map(c => c.id === selectedId ? { ...c, transactions: [tx, ...c.transactions] } : c);
+      const tx = {
+        id: 't_' + Date.now(),
+        type: currentEntryType,
+        amount,
+        note,
+        mode: isUpi ? 'UPI' : 'CASH',
+        utr: isUpi ? utr : '',
+        date: new Date().toISOString()
+      };
+      parties = parties.map(p => p.id === selectedId ? { ...p, transactions: [tx, ...p.transactions] } : p);
       saveData();
       closeModal('entryModal');
+      render();
+    });
+
+    document.getElementById('upiForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const amount = Number(document.getElementById('upiAmount').value);
+      const utr = document.getElementById('upiRef').value.trim();
+      const note = document.getElementById('upiNote').value.trim() || 'UPI Transaction';
+      let targetId = document.getElementById('upiPartySelect').value;
+
+      if (!amount || amount <= 0) return;
+
+      if (targetId === '__NEW__') {
+        const newName = document.getElementById('upiNewPartyName').value.trim();
+        if (!newName) return alert('Please enter a party name.');
+        const created = { id: 'p_' + Date.now(), role: activeTab, name: newName, phone: '', upiId: '', transactions: [] };
+        parties.unshift(created);
+        targetId = created.id;
+      }
+
+      const tx = {
+        id: 't_' + Date.now(),
+        type: upiEntryType,
+        amount,
+        note,
+        mode: 'UPI',
+        utr,
+        date: new Date().toISOString()
+      };
+
+      parties = parties.map(p => p.id === targetId ? { ...p, transactions: [tx, ...p.transactions] } : p);
+      saveData();
+      closeModal('upiModal');
       render();
     });
 
@@ -242,115 +480,26 @@
 
     function render() {
       const app = document.getElementById('app');
-      const active = customers.find(c => c.id === selectedId);
+      const activeParty = parties.find(p => p.id === selectedId);
 
-      if (!active) {
-        let willGet = 0, willGive = 0;
-        customers.forEach(c => {
-          const b = calcBal(c.transactions);
-          if (b > 0) willGet += b;
-          else willGive += Math.abs(b);
-        });
-
-        const list = customers.filter(c => {
-          const matchesText = c.name.toLowerCase().includes(searchQuery.toLowerCase()) || (c.phone || '').includes(searchQuery);
-          const b = calcBal(c.transactions);
-          if (filterMode === 'GET') return matchesText && b > 0;
-          if (filterMode === 'GIVE') return matchesText && b < 0;
-          return matchesText;
-        });
-
-        app.innerHTML = `
-          <header class="sticky top-0 z-10 flex items-center justify-between bg-teal-700 px-4 py-3.5 text-white">
-            <div>
-              <h1 class="text-lg font-bold tracking-tight">${esc(settings.shopName || 'SB KHATA')}</h1>
-              <p class="text-xs text-teal-100">Fast, offline-first digital khata</p>
-            </div>
-            <button onclick="openSettings()" class="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold hover:bg-teal-500">Settings</button>
-          </header>
-
-          <main class="flex-1 p-4 pb-24">
-            <div class="mb-4 grid grid-cols-2 divide-x divide-slate-200 rounded-2xl bg-white p-4 shadow-sm">
-              <div class="pr-3">
-                <p class="text-xs text-slate-500">You'll Get</p>
-                <p class="mt-1 text-xl font-bold text-emerald-600">₹${fmt(willGet)}</p>
-              </div>
-              <div class="pl-4">
-                <p class="text-xs text-slate-500">You'll Give</p>
-                <p class="mt-1 text-xl font-bold text-rose-600">₹${fmt(willGive)}</p>
-              </div>
-            </div>
-
-            <input id="searchBox" type="text" value="${esc(searchQuery)}" placeholder="Search customer or phone..."
-              class="mb-3 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none" />
-
-            <div class="mb-4 flex gap-2 text-xs font-semibold">
-              ${['ALL','GET','GIVE'].map(m => `
-                <button onclick="setFilter('${m}')" class="rounded-full px-3.5 py-1.5 ${filterMode === m ? 'bg-teal-700 text-white' : 'bg-white text-slate-600 border border-slate-200'}">
-                  ${m === 'ALL' ? 'All' : m === 'GET' ? "You'll Get" : "You'll Give"}
-                </button>
-              `).join('')}
-            </div>
-
-            ${list.length === 0 ? `
-              <div class="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
-                <p class="font-semibold text-slate-700">No customers found</p>
-                <p class="mt-1 text-xs text-slate-500">Tap "+ Add Customer" below to start your khata.</p>
-              </div>
-            ` : `
-              <div class="space-y-2.5">
-                ${list.map(c => {
-                  const b = calcBal(c.transactions);
-                  const color = b > 0 ? 'text-emerald-600' : b < 0 ? 'text-rose-600' : 'text-slate-400';
-                  const label = b > 0 ? "You'll get" : b < 0 ? "You'll give" : 'Settled';
-                  return `
-                    <button onclick="selectCustomer('${c.id}')" class="flex w-full items-center justify-between rounded-2xl bg-white p-4 text-left shadow-sm hover:bg-slate-50">
-                      <div>
-                        <p class="font-semibold text-slate-800">${esc(c.name)}</p>
-                        <p class="text-xs text-slate-500">${c.transactions.length} entries${c.phone ? ' • ' + esc(c.phone) : ''}</p>
-                      </div>
-                      <div class="text-right">
-                        <p class="font-bold ${color}">₹${fmt(Math.abs(b))}</p>
-                        <p class="text-[11px] text-slate-500">${label}</p>
-                      </div>
-                    </button>
-                  `;
-                }).join('')}
-              </div>
-            `}
-          </main>
-
-          <button onclick="openAddCustomer()" class="fixed right-5 bottom-5 rounded-full bg-teal-700 px-5 py-3.5 text-sm font-semibold text-white shadow-lg hover:bg-teal-800">
-            + Add Customer
-          </button>
-        `;
-
-        const sb = document.getElementById('searchBox');
-        sb.addEventListener('input', (e) => {
-          searchQuery = e.target.value;
-          const pos = e.target.selectionStart;
-          render();
-          const next = document.getElementById('searchBox');
-          next.focus();
-          next.setSelectionRange(pos, pos);
-        });
-      } else {
-        const bal = calcBal(active.transactions);
+      // 1. Party Detail View
+      if (activeParty) {
+        const bal = calcBal(activeParty.transactions);
         const balColor = bal > 0 ? 'text-emerald-600' : bal < 0 ? 'text-rose-600' : 'text-slate-500';
-        const balLabel = bal > 0 ? "You'll Get" : bal < 0 ? "You'll Give" : 'Settled';
+        const balLabel = bal > 0 ? 'You will get' : bal < 0 ? 'You will give' : 'Settled';
 
         app.innerHTML = `
-          <header class="sticky top-0 z-10 flex items-center justify-between bg-teal-700 px-4 py-3.5 text-white">
+          <header class="sticky top-0 z-10 flex items-center justify-between bg-[#0b4ea2] px-4 py-3 text-white">
             <div class="flex items-center gap-3">
-              <button onclick="selectCustomer(null)" class="rounded-lg bg-teal-600 px-2.5 py-1 text-sm font-bold">←</button>
+              <button onclick="selectParty(null)" class="rounded-lg bg-white/15 px-2.5 py-1 text-sm font-bold">←</button>
               <div>
-                <h1 class="font-semibold leading-tight">${esc(active.name)}</h1>
-                <p class="text-xs text-teal-100">${esc(active.phone || 'No phone saved')}</p>
+                <h1 class="font-bold leading-tight">${esc(activeParty.name)}</h1>
+                <p class="text-[11px] text-blue-100">${activeParty.role === 'SUPPLIER' ? 'Supplier' : 'Customer'}${activeParty.phone ? ' • ' + esc(activeParty.phone) : ''}</p>
               </div>
             </div>
             <div class="flex gap-1.5">
-              <button onclick="exportCsv()" class="rounded-lg bg-teal-600 px-2.5 py-1.5 text-xs font-semibold">CSV</button>
-              <button onclick="deleteCustomer('${active.id}')" class="rounded-lg bg-rose-600 px-2.5 py-1.5 text-xs font-semibold">Del</button>
+              <button onclick="exportReportCsv(parties.find(x=>x.id==='${activeParty.id}'))" class="rounded-lg bg-white/15 px-2.5 py-1.5 text-xs font-semibold">Report</button>
+              <button onclick="deleteParty('${activeParty.id}')" class="rounded-lg bg-rose-600 px-2.5 py-1.5 text-xs font-semibold">Del</button>
             </div>
           </header>
 
@@ -360,28 +509,33 @@
                 <p class="text-xs text-slate-500">${balLabel}</p>
                 <p class="text-2xl font-bold ${balColor}">₹${fmt(Math.abs(bal))}</p>
               </div>
-              ${bal > 0 ? `
-                <button onclick="sendWhatsAppReminder()" class="rounded-xl bg-emerald-600 px-3.5 py-2.5 text-xs font-semibold text-white hover:bg-emerald-700">
-                  WhatsApp Remind
-                </button>
-              ` : ''}
+              <div class="flex gap-2">
+                ${bal > 0 ? `<button onclick="sendWhatsAppReminder()" class="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white">WhatsApp</button>` : ''}
+                <button onclick="openUpiModal('${activeParty.id}')" class="rounded-xl bg-blue-700 px-3 py-2 text-xs font-semibold text-white">UPI</button>
+              </div>
             </div>
 
-            ${active.transactions.length === 0 ? `
-              <p class="py-10 text-center text-sm text-slate-400">No entries yet. Tap "+ You Gave", "+ You Got", or 🎤 Voice below.</p>
+            ${activeParty.transactions.length === 0 ? `
+              <p class="py-10 text-center text-sm text-slate-400">No entries yet. Use the buttons below to record cash or UPI.</p>
             ` : `
-              <div class="space-y-2.5">
-                ${active.transactions.map(t => `
-                  <div class="flex items-center justify-between rounded-2xl bg-white p-3.5 shadow-sm">
+              <div class="space-y-2">
+                ${activeParty.transactions.map(t => `
+                  <div class="flex items-center justify-between rounded-2xl bg-white p-3.5 shadow-xs">
                     <div>
-                      <p class="text-sm font-medium text-slate-800">${esc(t.note || (t.type === 'GAVE' ? 'Udhaar given' : 'Payment received'))}</p>
-                      <p class="text-[11px] text-slate-400">${new Date(t.date).toLocaleString('en-IN', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' })}</p>
+                      <div class="flex items-center gap-1.5">
+                        <p class="text-sm font-semibold text-slate-800">${esc(t.note || (t.type === 'GAVE' ? 'You gave' : 'You got'))}</p>
+                        ${t.mode === 'UPI' ? `<span class="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-blue-700">UPI</span>` : ''}
+                      </div>
+                      <p class="text-[11px] text-slate-400">
+                        ${new Date(t.date).toLocaleString('en-IN', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' })}
+                        ${t.utr ? ' • UTR: ' + esc(t.utr) : ''}
+                      </p>
                     </div>
                     <div class="flex items-center gap-3">
                       <span class="font-bold ${t.type === 'GAVE' ? 'text-rose-600' : 'text-emerald-600'}">
                         ${t.type === 'GAVE' ? '-' : '+'}₹${fmt(t.amount)}
                       </span>
-                      <button onclick="deleteTransaction('${t.id}')" class="text-xs text-slate-300 hover:text-rose-500">✕</button>
+                      <button onclick="deleteTransaction('${activeParty.id}','${t.id}')" class="text-xs text-slate-300 hover:text-rose-500">✕</button>
                     </div>
                   </div>
                 `).join('')}
@@ -390,14 +544,228 @@
           </main>
 
           <div class="fixed right-0 bottom-0 left-0 mx-auto flex max-w-md items-center gap-2 border-t border-slate-200 bg-white p-3">
-            <button onclick="openEntryModal('GAVE')" class="flex-1 rounded-xl bg-rose-600 py-3 text-sm font-semibold text-white hover:bg-rose-700">+ You Gave</button>
-            <button onclick="startVoiceEntry()" title="Say e.g. '500 milk gave'" class="rounded-xl px-3.5 py-3 text-sm font-semibold text-white ${isListening ? 'animate-pulse bg-amber-500' : 'bg-teal-700 hover:bg-teal-800'}">
-              ${isListening ? 'Listening...' : '🎤'}
-            </button>
-            <button onclick="openEntryModal('GOT')" class="flex-1 rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white hover:bg-emerald-700">+ You Got</button>
+            <button onclick="openEntryModal('GAVE')" class="flex-1 rounded-xl bg-rose-600 py-3 text-xs font-bold text-white">+ YOU GAVE</button>
+            <button onclick="startVoiceEntry()" title="Voice entry" class="rounded-xl px-3 py-3 text-sm font-bold text-white ${isListening ? 'animate-pulse bg-amber-500' : 'bg-[#0b4ea2]'}">${isListening ? '...' : '🎤'}</button>
+            <button onclick="openUpiModal('${activeParty.id}')" class="rounded-xl bg-teal-700 px-3 py-3 text-xs font-bold text-white">UPI</button>
+            <button onclick="openEntryModal('GOT')" class="flex-1 rounded-xl bg-emerald-600 py-3 text-xs font-bold text-white">+ YOU GOT</button>
           </div>
         `;
+        return;
       }
+
+      // 2. UPI Ledger View (Bottom Tab = UPI)
+      if (bottomNav === 'UPI') {
+        const upiEntries = [];
+        parties.forEach(p => {
+          p.transactions.forEach(t => {
+            if (t.mode === 'UPI') upiEntries.push({ ...t, partyId: p.id, partyName: p.name, partyRole: p.role });
+          });
+        });
+        upiEntries.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+        const totalUpiIn = upiEntries.filter(t => t.type === 'GOT').reduce((s, t) => s + Number(t.amount), 0);
+        const totalUpiOut = upiEntries.filter(t => t.type === 'GAVE').reduce((s, t) => s + Number(t.amount), 0);
+
+        app.innerHTML = `
+          <header class="sticky top-0 z-10 flex items-center justify-between bg-[#0b4ea2] px-4 py-3 text-white">
+            <div class="flex items-center gap-2.5">
+              ${SB_LOGO_SVG}
+              <div>
+                <h1 class="text-base font-extrabold tracking-wide">${esc(settings.shopName || 'SB KHATA')}</h1>
+                <p class="text-[11px] text-blue-100">Direct UPI Ledger</p>
+              </div>
+            </div>
+            <button onclick="openSettings()" class="rounded-lg bg-white/15 px-3 py-1.5 text-xs font-semibold">Settings</button>
+          </header>
+
+          <main class="flex-1 p-4 pb-28">
+            <div class="mb-4 grid grid-cols-2 divide-x divide-slate-200 rounded-2xl bg-white p-4 shadow-sm">
+              <div class="pr-3">
+                <p class="text-xs text-slate-500">UPI Received</p>
+                <p class="mt-1 text-xl font-bold text-emerald-600">₹${fmt(totalUpiIn)}</p>
+              </div>
+              <div class="pl-4">
+                <p class="text-xs text-slate-500">UPI Paid</p>
+                <p class="mt-1 text-xl font-bold text-rose-600">₹${fmt(totalUpiOut)}</p>
+              </div>
+            </div>
+
+            <button onclick="openUpiModal()" class="mb-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#0d7477] py-3.5 text-sm font-bold text-white shadow-sm">
+              ⚡ Paste UPI SMS / Record UPI
+            </button>
+
+            ${upiEntries.length === 0 ? `
+              <div class="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
+                <p class="font-semibold text-slate-700">No UPI transactions yet</p>
+                <p class="mt-1 text-xs text-slate-500">Tap the button above to paste a UPI SMS or log a direct UPI payment.</p>
+              </div>
+            ` : `
+              <div class="space-y-2">
+                ${upiEntries.map(t => `
+                  <div onclick="selectParty('${t.partyId}')" class="flex cursor-pointer items-center justify-between rounded-2xl bg-white p-3.5 shadow-xs hover:bg-slate-50">
+                    <div>
+                      <div class="flex items-center gap-1.5">
+                        <p class="text-sm font-bold text-slate-800">${esc(t.partyName)}</p>
+                        <span class="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-blue-700">UPI</span>
+                      </div>
+                      <p class="text-[11px] text-slate-500">${esc(t.note)}${t.utr ? ' • UTR: ' + esc(t.utr) : ''}</p>
+                      <p class="text-[10px] text-slate-400">${timeAgo(t.date)}</p>
+                    </div>
+                    <p class="font-bold ${t.type === 'GOT' ? 'text-emerald-600' : 'text-rose-600'}">
+                      ${t.type === 'GOT' ? '+' : '-'}₹${fmt(t.amount)}
+                    </p>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </main>
+
+          ${renderBottomNav()}
+        `;
+        return;
+      }
+
+      // 3. Main Parties View (CUSTOMERS / SUPPLIERS tabs like screenshot)
+      const tabParties = parties.filter(p => p.role === activeTab);
+      let willGet = 0, willGive = 0;
+      tabParties.forEach(p => {
+        const b = calcBal(p.transactions);
+        if (b > 0) willGet += b;
+        else willGive += Math.abs(b);
+      });
+
+      const list = tabParties.filter(p => {
+        const matchesText = p.name.toLowerCase().includes(searchQuery.toLowerCase()) || (p.phone || '').includes(searchQuery);
+        const b = calcBal(p.transactions);
+        if (filterMode === 'GET') return matchesText && b > 0;
+        if (filterMode === 'GIVE') return matchesText && b < 0;
+        return matchesText;
+      });
+
+      app.innerHTML = `
+        <header class="sticky top-0 z-10 bg-[#0b4ea2] text-white">
+          <div class="flex items-center justify-between px-4 pt-3 pb-2">
+            <div class="flex items-center gap-2.5">
+              ${SB_LOGO_SVG}
+              <div>
+                <h1 class="text-base font-extrabold tracking-wide">${esc(settings.shopName || 'SB KHATA')}</h1>
+                <p class="text-[11px] text-blue-100">Customers • Suppliers • UPI</p>
+              </div>
+            </div>
+            <div class="flex gap-1.5">
+              <button onclick="openUpiModal()" class="rounded-lg bg-emerald-500 px-2.5 py-1.5 text-xs font-bold text-white">+ UPI</button>
+              <button onclick="openSettings()" class="rounded-lg bg-white/15 px-2.5 py-1.5 text-xs font-semibold">Settings</button>
+            </div>
+          </div>
+
+          <!-- CUSTOMERS / SUPPLIERS Tabs -->
+          <div class="flex px-4 text-xs font-bold tracking-wider">
+            <button onclick="switchTab('CUSTOMER')" class="mr-6 border-b-2 py-2.5 ${activeTab === 'CUSTOMER' ? 'border-amber-400 text-white' : 'border-transparent text-blue-200'}">
+              CUSTOMERS (${parties.filter(p => p.role === 'CUSTOMER').length})
+            </button>
+            <button onclick="switchTab('SUPPLIER')" class="border-b-2 py-2.5 ${activeTab === 'SUPPLIER' ? 'border-amber-400 text-white' : 'border-transparent text-blue-200'}">
+              SUPPLIERS (${parties.filter(p => p.role === 'SUPPLIER').length})
+            </button>
+          </div>
+
+          <!-- Summary Card -->
+          <div class="px-3 pb-3">
+            <div class="grid grid-cols-3 items-center divide-x divide-slate-200 rounded-xl bg-white py-3 text-center text-slate-800 shadow-sm">
+              <div>
+                <p class="text-[11px] text-slate-500">You will give</p>
+                <p class="mt-0.5 text-sm font-extrabold text-emerald-600">₹${fmt(willGive)}</p>
+              </div>
+              <div>
+                <p class="text-[11px] text-slate-500">You will get</p>
+                <p class="mt-0.5 text-sm font-extrabold text-rose-600">₹${fmt(willGet)}</p>
+              </div>
+              <div>
+                <button onclick="exportReportCsv()" class="inline-flex flex-col items-center text-xs font-semibold text-blue-700">
+                  <span>📄 Report</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <main class="flex-1 bg-white pb-32">
+          <!-- Search & Filter -->
+          <div class="border-b border-slate-100 bg-slate-50 px-3 py-2.5">
+            <input id="searchBox" type="text" value="${esc(searchQuery)}" placeholder="Search ${activeTab === 'CUSTOMER' ? 'Customer' : 'Supplier'}..."
+              class="mb-2 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm focus:border-blue-600 focus:outline-none" />
+            <div class="flex gap-1.5 text-[11px] font-semibold">
+              ${['ALL','GET','GIVE'].map(m => `
+                <button onclick="setFilter('${m}')" class="rounded-full px-3 py-1 ${filterMode === m ? 'bg-[#0b4ea2] text-white' : 'bg-white text-slate-600 border border-slate-200'}">
+                  ${m === 'ALL' ? 'All' : m === 'GET' ? 'You will get' : 'You will give'}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- List Rows -->
+          ${list.length === 0 ? `
+            <div class="p-10 text-center">
+              <p class="font-semibold text-slate-700">No ${activeTab === 'CUSTOMER' ? 'customers' : 'suppliers'} yet</p>
+              <p class="mt-1 text-xs text-slate-500">Tap "+ ADD ${activeTab}" below to get started.</p>
+            </div>
+          ` : `
+            <div class="divide-y divide-slate-100">
+              ${list.map(p => {
+                const b = calcBal(p.transactions);
+                const lastDate = p.transactions[0]?.date;
+                const amtColor = b < 0 ? 'text-emerald-600' : b > 0 ? 'text-rose-600' : 'text-slate-500';
+                const rowBg = b < 0 ? 'bg-emerald-50/40' : b > 0 ? 'bg-rose-50/40' : '';
+                return `
+                  <button onclick="selectParty('${p.id}')" class="flex w-full items-center justify-between px-4 py-3 text-left hover:bg-slate-50">
+                    <div class="flex items-center gap-3">
+                      <div class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-600">
+                        ${esc(getInitials(p.name))}
+                      </div>
+                      <div>
+                        <p class="text-sm font-bold text-slate-800">${esc(p.name)}</p>
+                        <p class="text-[11px] text-slate-400">${timeAgo(lastDate)}</p>
+                      </div>
+                    </div>
+                    <div class="rounded-lg px-2.5 py-1 text-right ${rowBg}">
+                      <p class="text-sm font-extrabold ${amtColor}">₹${fmt(Math.abs(b))}</p>
+                    </div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </main>
+
+        <!-- Floating Add Button -->
+        <button onclick="openAddParty()" class="fixed right-4 bottom-16 z-20 rounded-full bg-[#0d7477] px-5 py-3 text-xs font-extrabold tracking-wide text-white shadow-lg hover:bg-teal-800">
+          + ADD ${activeTab}
+        </button>
+
+        ${renderBottomNav()}
+      `;
+
+      const sb = document.getElementById('searchBox');
+      sb.addEventListener('input', (e) => {
+        searchQuery = e.target.value;
+        const pos = e.target.selectionStart;
+        render();
+        const next = document.getElementById('searchBox');
+        next.focus();
+        next.setSelectionRange(pos, pos);
+      });
+    }
+
+    function renderBottomNav() {
+      return `
+        <nav class="fixed right-0 bottom-0 left-0 z-20 mx-auto grid max-w-md grid-cols-2 border-t border-slate-200 bg-white text-center text-xs font-bold">
+          <button onclick="switchBottomNav('PARTIES')" class="border-t-2 py-2.5 ${bottomNav === 'PARTIES' ? 'border-[#0b4ea2] text-[#0b4ea2]' : 'border-transparent text-slate-500'}">
+            👥 Parties
+          </button>
+          <button onclick="switchBottomNav('UPI')" class="border-t-2 py-2.5 ${bottomNav === 'UPI' ? 'border-[#0b4ea2] text-[#0b4ea2]' : 'border-transparent text-slate-500'}">
+            ⚡ UPI Ledger
+          </button>
+        </nav>
+      `;
     }
 
     render();
