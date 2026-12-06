@@ -1,3 +1,18 @@
-self.addEventListener('fetch', (event) => {
-  event.respondWith(fetch(event.request).catch(() => caches.match(event.request)));
-});
+{
+  "id": "./",
+  "name": "SB KHATA",
+  "short_name": "SB KHATA",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0b4ea2",
+  "icons": [
+    {
+      "src": "IMG-20261206-WA0000.jpg",
+      "sizes": "1000x1000",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}
