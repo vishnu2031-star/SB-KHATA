@@ -48,7 +48,15 @@
     <p id="lockMsg" class="mt-1 text-xs text-blue-100">Enter your 4-digit App PIN</p>
     <div id="pinDots" class="my-5 flex gap-3.5"></div>
     <div class="grid w-64 grid-cols-3 gap-3 text-center">
-      ${[1,2,3,4,5,6,7,8,9].map(n => `<button type="button" onclick="pressPin('${n}')" class="rounded-2xl bg-white/15 py-3.5 text-xl font-bold active:bg-white/30">${n}</button>`).join('')}
+            <button type="button" onclick="pressPin('1')" class="rounded-2xl bg-white/15 py-3.5 text-xl font-bold active:bg-white/30">1</button>
+      <button type="button" onclick="pressPin('2')" class="rounded-2xl bg-white/15 py-3.5 text-xl font-bold active:bg-white/30">2</button>
+      <button type="button" onclick="pressPin('3')" class="rounded-2xl bg-white/15 py-3.5 text-xl font-bold active:bg-white/30">3</button>
+      <button type="button" onclick="pressPin('4')" class="rounded-2xl bg-white/15 py-3.5 text-xl font-bold active:bg-white/30">4</button>
+      <button type="button" onclick="pressPin('5')" class="rounded-2xl bg-white/15 py-3.5 text-xl font-bold active:bg-white/30">5</button>
+      <button type="button" onclick="pressPin('6')" class="rounded-2xl bg-white/15 py-3.5 text-xl font-bold active:bg-white/30">6</button>
+      <button type="button" onclick="pressPin('7')" class="rounded-2xl bg-white/15 py-3.5 text-xl font-bold active:bg-white/30">7</button>
+      <button type="button" onclick="pressPin('8')" class="rounded-2xl bg-white/15 py-3.5 text-xl font-bold active:bg-white/30">8</button>
+      <button type="button" onclick="pressPin('9')" class="rounded-2xl bg-white/15 py-3.5 text-xl font-bold active:bg-white/30">9</button>
       <button type="button" onclick="clearPin()" class="rounded-2xl bg-white/10 py-3.5 text-xs font-bold">Clear</button>
       <button type="button" onclick="pressPin('0')" class="rounded-2xl bg-white/15 py-3.5 text-xl font-bold active:bg-white/30">0</button>
       <button type="button" onclick="backPin()" class="rounded-2xl bg-white/10 py-3.5 text-lg font-bold">⌫</button>
