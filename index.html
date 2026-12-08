@@ -8,18 +8,12 @@
   <meta name="apple-mobile-web-app-title" content="SB KHATA" />
   <title>SB KHATA — Digital Ledger</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect x='4' y='4' width='112' height='112' rx='26' fill='%23ffffff' stroke='%23162b49' stroke-width='4'/%3E%3Cpath d='M22 30 C38 30 50 35 60 44 L60 94 C50 86 38 82 22 82 Z' fill='none' stroke='%23162b49' stroke-width='5' stroke-linejoin='round'/%3E%3Cpath d='M98 30 C82 30 70 35 60 44 L60 94 C70 86 82 82 98 82 Z' fill='none' stroke='%2316a34a' stroke-width='5' stroke-linejoin='round'/%3E%3Ctext x='41' y='67' text-anchor='middle' font-family='sans-serif' font-size='34' font-weight='900' fill='%23162b49'%3ES%3C/text%3E%3Ctext x='79' y='67' text-anchor='middle' font-family='sans-serif' font-size='34' font-weight='900' fill='%23f59e0b'%3EB%3C/text%3E%3Cpath d='M48 62 L58 72 L78 48' fill='none' stroke='%2316a34a' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/png" href="app-logo-512.png" />
+  <link rel="apple-touch-icon" href="app-logo-512.png" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-  gtag('config', 'G-C9DCY2T63S');
-</script>
 </head>
 <body class="bg-slate-100 text-slate-900 antialiased">
   <div id="app" class="mx-auto flex min-h-screen max-w-md flex-col bg-slate-50 shadow-md"></div>
@@ -48,7 +42,7 @@
     </div>
   </div>
 
-  <!-- Language Preference Screen (shown after Login & anytime from More) -->
+  <!-- Language Preference Screen -->
   <div id="langScreen" class="fixed inset-0 z-50 hidden flex-col items-center justify-center bg-[#0b4ea2] p-6 text-white">
     <div class="w-full max-w-sm rounded-3xl bg-white p-6 text-slate-800 shadow-2xl">
       <h2 class="text-lg font-extrabold text-[#0b4ea2]">Choose App Language</h2>
@@ -125,7 +119,7 @@
     </div>
   </div>
 
-  <!-- Add / Edit Firm Profile Modal (with Gallery Photo Picker) -->
+  <!-- Add / Edit Firm Profile Modal -->
   <div id="settingsModal" class="fixed inset-0 z-40 hidden items-end justify-center bg-black/50 sm:items-center">
     <form id="settingsForm" class="w-full max-w-md rounded-t-3xl bg-white p-5 sm:rounded-3xl">
       <h2 id="firmFormTitle" class="mb-3 text-lg font-bold">Business Profile</h2>
@@ -138,7 +132,7 @@
               📷 Choose Photo
               <input id="firmPhotoInput" type="file" accept="image/*" class="hidden" onchange="handleFirmPhotoSelect(event)" />
             </label>
-            <button type="button" onclick="removeFirmPhoto()" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-rose-600">Remove</button>
+            <button type="button" onclick="removeFirmPhoto()" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-rose-600">Reset</button>
           </div>
         </div>
       </div>
@@ -238,6 +232,7 @@
   <script>
     const STATE_KEY = 'sb_khata_firms_v2';
     const DRIVE_BACKUP_NAME = 'SB_KHATA_CLOUD_BACKUP.json';
+    const DEFAULT_LOGO_URL = 'app-logo-512.png';
     const AVATAR_COLORS = ['bg-indigo-700', 'bg-teal-600', 'bg-pink-600', 'bg-amber-600', 'bg-green-600', 'bg-orange-600', 'bg-blue-600', 'bg-rose-500'];
 
     const LANG = {
@@ -279,11 +274,9 @@
     const formatEntryDate = (iso) => new Date(iso).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' });
     const ymdToIso = (ymd) => (!ymd || ymd === todayYmd()) ? new Date().toISOString() : new Date(`${ymd}T12:00:00`).toISOString();
 
-    const SB_LOGO_SVG = `<svg viewBox="0 0 120 120" class="h-full w-full"><rect x="3" y="3" width="114" height="114" rx="24" fill="#ffffff" stroke="#162b49" stroke-width="4"/><path d="M22 30 C38 30 50 35 60 44 L60 94 C50 86 38 82 22 82 Z" fill="none" stroke="#162b49" stroke-width="5" stroke-linejoin="round"/><path d="M98 30 C82 30 70 35 60 44 L60 94 C70 86 82 82 98 82 Z" fill="none" stroke="#16a34a" stroke-width="5" stroke-linejoin="round"/><text x="41" y="68" text-anchor="middle" font-family="system-ui,sans-serif" font-size="34" font-weight="900" fill="#162b49">S</text><text x="79" y="68" text-anchor="middle" font-family="system-ui,sans-serif" font-size="34" font-weight="900" fill="#f59e0b">B</text><path d="M47 62 L58 73 L79 47" fill="none" stroke="#16a34a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-
     function renderFirmLogo(firm, sizeCls = 'h-8 w-8') {
-      if (firm?.photo) return `<img src="${firm.photo}" alt="logo" class="${sizeCls} shrink-0 rounded-lg bg-white object-cover shadow-xs" />`;
-      return `<div class="${sizeCls} shrink-0 rounded-lg bg-white p-0.5 shadow-xs">${SB_LOGO_SVG}</div>`;
+      const src = (firm && firm.photo) ? firm.photo : DEFAULT_LOGO_URL;
+      return `<img src="${src}" alt="SB" onerror="this.style.background='#b91c1c'" class="${sizeCls} shrink-0 rounded-lg bg-white object-cover shadow-xs" />`;
     }
     function getAvatarColor(name = '') { let h = 0; for (let i = 0; i < name.length; i++) h = name.charCodeAt(i) + ((h << 5) - h); return AVATAR_COLORS[Math.abs(h) % AVATAR_COLORS.length]; }
     function getInitials(name = '') { const p = name.trim().split(/\s+/).filter(Boolean); return !p.length ? '?' : (p.length === 1 ? p[0].slice(0,2) : p[0][0]+p[1][0]).toUpperCase(); }
@@ -291,17 +284,9 @@
     function openModal(id) { const el = document.getElementById(id); el.classList.remove('hidden'); el.classList.add('flex'); }
     function closeModal(id) { const el = document.getElementById(id); el.classList.add('hidden'); el.classList.remove('flex'); }
 
-    // --- Language Preference ---
     function openLanguagePicker() { openModal('langScreen'); }
-    function chooseLanguage(code) {
-      state.lang = code;
-      saveState();
-      closeModal('langScreen');
-      syncAuthOverlays();
-      render();
-    }
+    function chooseLanguage(code) { state.lang = code; saveState(); closeModal('langScreen'); syncAuthOverlays(); render(); }
 
-    // --- Firm Gallery Photo Compression ---
     function handleFirmPhotoSelect(e) {
       const file = e.target.files?.[0]; if (!file) return;
       const reader = new FileReader();
@@ -321,33 +306,21 @@
     }
     function removeFirmPhoto() { tempFirmPhoto = ''; updateFirmPhotoPreview(); }
     function updateFirmPhotoPreview() {
-      document.getElementById('firmPhotoPreview').innerHTML = tempFirmPhoto ? `<img src="${tempFirmPhoto}" class="h-full w-full object-cover" />` : `<div class="h-full w-full p-1">${SB_LOGO_SVG}</div>`;
+      const src = tempFirmPhoto || DEFAULT_LOGO_URL;
+      document.getElementById('firmPhotoPreview').innerHTML = `<img src="${src}" class="h-full w-full object-cover" />`;
     }
 
-    // --- Auth, Language, PIN Lock & Forgot PIN ---
     function syncAuthOverlays() {
       const active = getActiveFirm();
       document.getElementById('loginLogoSlot').innerHTML = renderFirmLogo(active, 'h-10 w-10');
-      document.getElementById('lockLogoSlot').innerHTML = renderFirmLogo(active, 'h-12 w-12');
+      document.getElementById('lockLogoSlot').innerHTML = renderFirmLogo(active, 'h-14 w-14');
       const loginEl = document.getElementById('loginScreen'), langEl = document.getElementById('langScreen'), lockEl = document.getElementById('lockScreen');
-
-      if (!state.account?.phone) {
-        loginEl.classList.remove('hidden'); loginEl.classList.add('flex');
-        langEl.classList.add('hidden'); lockEl.classList.add('hidden'); return;
-      }
+      if (!state.account?.phone) { loginEl.classList.remove('hidden'); loginEl.classList.add('flex'); langEl.classList.add('hidden'); lockEl.classList.add('hidden'); return; }
       loginEl.classList.add('hidden'); loginEl.classList.remove('flex');
-
-      if (!state.lang) {
-        langEl.classList.remove('hidden'); langEl.classList.add('flex');
-        lockEl.classList.add('hidden'); return;
-      }
+      if (!state.lang) { langEl.classList.remove('hidden'); langEl.classList.add('flex'); lockEl.classList.add('hidden'); return; }
       langEl.classList.add('hidden'); langEl.classList.remove('flex');
-
-      if (isLocked && state.security?.lockEnabled && state.security?.pin) {
-        lockEl.classList.remove('hidden'); lockEl.classList.add('flex'); renderPinDots();
-      } else {
-        lockEl.classList.add('hidden'); lockEl.classList.remove('flex');
-      }
+      if (isLocked && state.security?.lockEnabled && state.security?.pin) { lockEl.classList.remove('hidden'); lockEl.classList.add('flex'); renderPinDots(); }
+      else { lockEl.classList.add('hidden'); lockEl.classList.remove('flex'); }
     }
     function renderPinDots() { document.getElementById('pinDots').innerHTML = [0,1,2,3].map(i => `<span class="h-4 w-4 rounded-full border-2 border-white ${i < enteredPin.length ? 'bg-white' : 'bg-transparent'}"></span>`).join(''); }
     function pressPin(d) {
@@ -374,12 +347,10 @@
     }
     function sendResetCodeWhatsApp() {
       const phone = (state.account?.phone || '').replace(/\D/g, ''); if (phone.length !== 10) return alert('Invalid mobile number.');
-      pendingResetCode = String(Math.floor(100000 + Math.random() * 900000));
-      pendingResetExpiry = Date.now() + 5 * 60 * 1000;
+      pendingResetCode = String(Math.floor(100000 + Math.random() * 900000)); pendingResetExpiry = Date.now() + 5 * 60 * 1000;
       window.open(`https://wa.me/91${phone}?text=${encodeURIComponent(`SB KHATA PIN Reset Code: ${pendingResetCode}\nValid for 5 minutes.`)}`, '_blank', 'noopener');
     }
 
-    // --- Google Drive Backup ---
     function saveGoogleClientId() { state.googleClientId = document.getElementById('googleClientIdInput')?.value.trim() || ''; saveState(); alert('Saved!'); render(); }
     function withGoogleDriveToken(cb) {
       if (!state.googleClientId) return alert('Paste your Google OAuth Client ID first—or tap "Backup File" below and select Google Drive.');
@@ -393,8 +364,7 @@
       withGoogleDriveToken(async (token) => {
         try {
           const sr = await (await fetch(`https://www.googleapis.com/drive/v3/files?q=name='${DRIVE_BACKUP_NAME}' and trashed=false&fields=files(id)`, { headers: { Authorization: `Bearer ${token}` } })).json();
-          const exId = sr.files?.[0]?.id;
-          state.lastGoogleBackup = new Date().toISOString(); saveState();
+          const exId = sr.files?.[0]?.id; state.lastGoogleBackup = new Date().toISOString(); saveState();
           const form = new FormData();
           form.append('metadata', new Blob([JSON.stringify({ name: DRIVE_BACKUP_NAME, mimeType: 'application/json' })], { type: 'application/json' }));
           form.append('file', new Blob([JSON.stringify(state)], { type: 'application/json' }));
@@ -417,7 +387,6 @@
       });
     }
 
-    // --- File Backup ---
     async function downloadBackup() {
       state.lastBackup = new Date().toISOString(); saveState();
       const fn = `SB_KHATA_BACKUP_${state.account.phone||'data'}_${todayYmd()}.json`, blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
@@ -555,6 +524,21 @@
       window.open(`https://wa.me/${fullPhone}?text=${encodeURIComponent(`Namaste ${p.name},\nReminder from ${firm.name}: your pending balance is ₹${fmt(bal)}.${upiLine}\nThank you!`)}`, '_blank', 'noopener');
     }
 
+    async function loadImageAsDataUrl(url) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          const c = document.createElement('canvas');
+          c.width = img.width; c.height = img.height;
+          c.getContext('2d').drawImage(img, 0, 0);
+          try { resolve(c.toDataURL('image/png')); } catch { resolve(null); }
+        };
+        img.onerror = () => resolve(null);
+        img.src = url;
+      });
+    }
+
     async function exportReportPdf(partyOnly = null) {
       if (!window.jspdf) return alert('PDF library loading...');
       const { jsPDF } = window.jspdf, doc = new jsPDF(), firm = getActiveFirm();
@@ -571,8 +555,10 @@
       const net = totalGave - totalGot, netLabel = net > 0 ? `You will get: Rs. ${fmt(net)}` : net < 0 ? `You will give: Rs. ${fmt(Math.abs(net))}` : 'Settled (Rs. 0)';
 
       doc.setFillColor(11, 78, 162); doc.rect(0, 0, 210, 32, 'F');
-      if (firm.photo) { try { doc.addImage(firm.photo, 'JPEG', 12, 6, 20, 20); } catch {} }
+      const logoImg = firm.photo || await loadImageAsDataUrl(DEFAULT_LOGO_URL);
+      if (logoImg) { try { doc.addImage(logoImg, firm.photo ? 'JPEG' : 'PNG', 12, 6, 20, 20); } catch {} }
       else { doc.setFillColor(255, 255, 255); doc.roundedRect(12, 6, 20, 20, 3, 3, 'F'); doc.setTextColor(22, 43, 73); doc.setFontSize(13); doc.setFont(undefined, 'bold'); doc.text('SB', 22, 19, { align: 'center' }); }
+
       doc.setTextColor(255, 255, 255); doc.setFontSize(16); doc.setFont(undefined, 'bold'); doc.text(firm.name || 'SB KHATA', 37, 13);
       doc.setFontSize(9); doc.setFont(undefined, 'normal');
       const meta = [firm.phone, firm.gstin ? 'GSTIN: '+firm.gstin : '', firm.address].filter(Boolean).join(' | ');
@@ -609,14 +595,12 @@
       rec.onerror = rec.onend = () => { isListening = false; render(); }; rec.start();
     }
 
-    // --- Form Handlers ---
     document.getElementById('loginForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const phone = document.getElementById('loginPhone').value.replace(/\D/g, '');
       if (phone.length !== 10) return alert('Enter a valid 10-digit mobile number.');
       state.account = { phone, name: document.getElementById('loginName').value.trim() };
-      state.lang = ''; // Show language preference right after login
-      saveState(); syncAuthOverlays(); render();
+      state.lang = ''; saveState(); syncAuthOverlays(); render();
     });
     document.getElementById('pinSetupForm').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -669,7 +653,6 @@
       saveState(); closeModal('upiModal'); render();
     });
 
-    // --- Render ---
     function render() {
       const app = document.getElementById('app'), firm = getActiveFirm(), activeParty = firm.parties.find(p => p.id === selectedId);
 
@@ -736,7 +719,6 @@
               <div><p class="text-xs text-slate-500">Mobile Account</p><p class="font-bold text-slate-800">${esc(state.account.name||'SB KHATA User')} • +91 ${esc(state.account.phone)}</p></div>
               <button onclick="logoutPhone()" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold">Switch</button>
             </div>
-
             <div class="rounded-2xl bg-white p-4 shadow-xs">
               <h3 class="mb-1 text-sm font-bold text-slate-800">🟢 ${t('backupGoogle')}</h3>
               <p class="mb-2.5 text-xs text-slate-500">${state.lastGoogleBackup ? 'Last backup: ' + formatEntryDate(state.lastGoogleBackup) : 'Sync backup directly to Google Drive.'}</p>
@@ -749,7 +731,6 @@
                 <button onclick="restoreFromGoogleDrive()" class="rounded-xl border border-emerald-200 bg-emerald-50 py-2.5 text-xs font-bold text-emerald-700">⬇ Restore</button>
               </div>
             </div>
-
             <div class="rounded-2xl bg-white p-4 shadow-xs">
               <h3 class="mb-1 text-sm font-bold text-slate-800">💾 ${t('backupFile')}</h3>
               <p class="mb-2.5 text-xs text-slate-500">${state.lastBackup ? 'Last file: ' + formatEntryDate(state.lastBackup) : 'Save to Google Drive or WhatsApp.'}</p>
@@ -758,12 +739,10 @@
                 <button onclick="triggerRestore()" class="rounded-xl border border-blue-200 bg-blue-50 py-2.5 text-xs font-bold text-blue-700">⬆ Restore File</button>
               </div>
             </div>
-
             <div class="flex items-center justify-between rounded-2xl bg-white p-4 shadow-xs">
               <div><h3 class="text-sm font-bold text-slate-800">🔒 ${t('appLock')}</h3><p class="text-xs text-slate-500">${state.security.lockEnabled ? 'Enabled (PIN + Forgot PIN)' : 'Off'}</p></div>
               ${state.security.lockEnabled ? `<div class="flex gap-1.5"><button onclick="lockNow()" class="rounded-lg bg-blue-700 px-2.5 py-1.5 text-xs font-bold text-white">Lock</button><button onclick="disableAppLock()" class="rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-600">Off</button></div>` : `<button onclick="openPinSetup()" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white">Turn ON</button>`}
             </div>
-
             <div class="divide-y divide-slate-100 rounded-2xl bg-white shadow-xs">
               <button onclick="openLanguagePicker()" class="flex w-full justify-between p-4 text-sm font-semibold"><span>🌐 ${t('appLang')} (${t('label')})</span><span class="text-slate-400">›</span></button>
               <button onclick="openFirmsModal()" class="flex w-full justify-between p-4 text-sm font-semibold"><span>🏢 ${t('manageFirms')} (${state.firms.length})</span><span class="text-slate-400">›</span></button>
