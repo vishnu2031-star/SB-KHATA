@@ -598,12 +598,19 @@
       });
       const net = totalGave - totalGot, netLabel = net > 0 ? `You will get: Rs. ${fmt(net)}` : net < 0 ? `You will give: Rs. ${fmt(Math.abs(net))}` : 'Settled (Rs. 0)';
       doc.setFillColor(11, 78, 162); doc.rect(0, 0, 210, 30, 'F');
-      doc.setTextColor(255, 255, 255); doc.setFontSize(16); doc.setFont(undefined, 'bold'); doc.text(firm.name || 'SB KHATA', 14, 12);
+            doc.setFillColor(11, 78, 162); doc.rect(0, 0, 210, 32, 'F');
+      if (firm.photo) {
+        try { doc.addImage(firm.photo, 'JPEG', 12, 6, 20, 20); } catch {}
+      } else {
+        doc.setFillColor(255, 255, 255); doc.roundedRect(12, 6, 20, 20, 3, 3, 'F');
+        doc.setTextColor(22, 43, 73); doc.setFontSize(13); doc.setFont(undefined, 'bold'); doc.text('SB', 22, 19, { align: 'center' });
+      }
+      doc.setTextColor(255, 255, 255); doc.setFontSize(16); doc.setFont(undefined, 'bold'); doc.text(firm.name || 'SB KHATA', 37, 13);
       doc.setFontSize(9); doc.setFont(undefined, 'normal');
       const meta = [firm.phone, firm.gstin ? 'GSTIN: '+firm.gstin : '', firm.address].filter(Boolean).join(' | ');
-      if (meta) doc.text(meta, 14, 18);
+      if (meta) doc.text(meta, 37, 19);
       const sub = partyOnly ? `Statement: ${partyOnly.name} (${formatMonthLabel(monthFilter)})` : `${activeTab==='CUSTOMER'?'Customers':'Suppliers'} Statement`;
-      doc.text(sub, 14, 25); doc.text(`Date: ${formatEntryDate(new Date().toISOString())}`, 196, 25, { align:'right' });
+      doc.text(sub, 37, 26); doc.text(`Date: ${formatEntryDate(new Date().toISOString())}`, 196, 26, { align:'right' });
       doc.setTextColor(30, 41, 59); doc.setFontSize(10); doc.setFont(undefined, 'bold');
       doc.text(`Total Gave: Rs. ${fmt(totalGave)}  |  Total Got: Rs. ${fmt(totalGot)}  |  ${netLabel}`, 14, 39);
       doc.autoTable({
