@@ -12,6 +12,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body class="bg-slate-100 text-slate-900 antialiased">
   <div id="app" class="mx-auto flex min-h-screen max-w-md flex-col bg-slate-50 shadow-md"></div>
@@ -35,9 +36,8 @@
           <span class="border-r border-slate-200 px-3 py-2.5 text-sm font-bold text-slate-600">+91</span>
           <input id="loginPhone" type="tel" maxlength="10" pattern="[0-9]{10}" required placeholder="10-digit mobile number" class="w-full rounded-r-xl px-3 py-2.5 text-sm font-semibold focus:outline-none" />
         </div>
-        <button type="submit" class="w-full rounded-xl bg-[#0b4ea2] py-3 text-sm font-bold text-white shadow-sm hover:bg-blue-800">Continue to SB KHATA</button>
+        <button type="submit" class="w-full rounded-xl bg-[#0b4ea2] py-3 text-sm font-bold text-white shadow-sm">Continue to SB KHATA</button>
       </form>
-      <p class="mt-3 text-center text-[11px] text-slate-400">Your ledger stays private on this device. Use More -> Backup anytime.</p>
     </div>
   </div>
 
@@ -48,7 +48,7 @@
     <p id="lockMsg" class="mt-1 text-xs text-blue-100">Enter your 4-digit App PIN</p>
     <div id="pinDots" class="my-5 flex gap-3.5"></div>
     <div class="grid w-64 grid-cols-3 gap-3 text-center">
-            <button type="button" onclick="pressPin('1')" class="rounded-2xl bg-white/15 py-3.5 text-xl font-bold active:bg-white/30">1</button>
+      <button type="button" onclick="pressPin('1')" class="rounded-2xl bg-white/15 py-3.5 text-xl font-bold active:bg-white/30">1</button>
       <button type="button" onclick="pressPin('2')" class="rounded-2xl bg-white/15 py-3.5 text-xl font-bold active:bg-white/30">2</button>
       <button type="button" onclick="pressPin('3')" class="rounded-2xl bg-white/15 py-3.5 text-xl font-bold active:bg-white/30">3</button>
       <button type="button" onclick="pressPin('4')" class="rounded-2xl bg-white/15 py-3.5 text-xl font-bold active:bg-white/30">4</button>
@@ -61,41 +61,61 @@
       <button type="button" onclick="pressPin('0')" class="rounded-2xl bg-white/15 py-3.5 text-xl font-bold active:bg-white/30">0</button>
       <button type="button" onclick="backPin()" class="rounded-2xl bg-white/10 py-3.5 text-lg font-bold">⌫</button>
     </div>
+    <button type="button" onclick="startForgotPin()" class="mt-5 text-xs font-semibold text-blue-100 underline">Forgot PIN?</button>
   </div>
 
-  <!-- Switch / Manage Business Firms Modal -->
+  <!-- Forgot PIN WhatsApp Verification Modal -->
+  <div id="forgotPinModal" class="fixed inset-0 z-[60] hidden items-end justify-center bg-black/60 sm:items-center">
+    <form id="forgotPinForm" class="w-full max-w-md rounded-t-3xl bg-white p-5 text-slate-800 sm:rounded-3xl">
+      <h2 class="mb-1 text-lg font-bold">Reset App Lock PIN</h2>
+      <p id="forgotPhoneLabel" class="mb-3 text-xs text-slate-500">Send a 6-digit code to your WhatsApp.</p>
+      <button type="button" onclick="sendResetCodeWhatsApp()" class="mb-4 w-full rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white">📲 Send 6-Digit Code on WhatsApp</button>
+      <input id="resetCodeInput" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required placeholder="Enter 6-digit code" class="mb-3 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-center text-lg font-bold tracking-widest" />
+      <input id="resetNewPinInput" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required placeholder="Set new 4-digit PIN" class="mb-4 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-center text-lg font-bold tracking-widest" />
+      <div class="flex gap-2">
+        <button type="button" onclick="closeModal('forgotPinModal')" class="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-medium">Cancel</button>
+        <button type="submit" class="flex-1 rounded-xl bg-[#0b4ea2] py-2.5 text-sm font-semibold text-white">Verify &amp; Reset</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Switch Business Firm Modal -->
   <div id="firmsModal" class="fixed inset-0 z-30 hidden items-end justify-center bg-black/50 sm:items-center">
     <div class="w-full max-w-md rounded-t-3xl bg-white p-5 sm:rounded-3xl">
       <div class="mb-3 flex items-center justify-between">
         <h2 class="text-lg font-bold">Switch Business Firm</h2>
         <button type="button" onclick="closeModal('firmsModal')" class="text-sm font-bold text-slate-400">✕</button>
       </div>
-      <input id="firmSearchInput" type="text" oninput="renderFirmsList()" placeholder="Search business firm..." class="mb-3 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-blue-700 focus:outline-none" />
+      <input id="firmSearchInput" type="text" oninput="renderFirmsList()" placeholder="Search business firm..." class="mb-3 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
       <div id="firmsList" class="mb-4 max-h-60 space-y-2 overflow-y-auto"></div>
       <button type="button" onclick="openFirmEditor(null)" class="w-full rounded-xl bg-[#0b4ea2] py-2.5 text-sm font-bold text-white">+ Add New Business Firm</button>
     </div>
   </div>
 
-  <!-- Add / Edit Firm Profile Modal -->
+  <!-- Add / Edit Firm Profile Modal (with Gallery Photo Picker) -->
   <div id="settingsModal" class="fixed inset-0 z-40 hidden items-end justify-center bg-black/50 sm:items-center">
     <form id="settingsForm" class="w-full max-w-md rounded-t-3xl bg-white p-5 sm:rounded-3xl">
-      <h2 id="firmFormTitle" class="mb-4 text-lg font-bold">Business Profile</h2>
-      <label class="mb-1 block text-xs font-medium text-slate-500">Business / Firm Name *</label>
-      <input id="firmNameInput" type="text" required placeholder="e.g. SB Traders" class="mb-3 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm" />
-      <label class="mb-1 block text-xs font-medium text-slate-500">Firm UPI ID (for WhatsApp reminders)</label>
-      <input id="firmUpiInput" type="text" placeholder="yourname@okaxis" class="mb-3 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm" />
-      <div class="mb-3 grid grid-cols-2 gap-2">
-        <div>
-          <label class="mb-1 block text-xs font-medium text-slate-500">Phone</label>
-          <input id="firmPhoneInput" type="tel" placeholder="10-digit mobile" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-        </div>
-        <div>
-          <label class="mb-1 block text-xs font-medium text-slate-500">GSTIN</label>
-          <input id="firmGstInput" type="text" placeholder="24XXXXX..." class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm uppercase" />
+      <h2 id="firmFormTitle" class="mb-3 text-lg font-bold">Business Profile</h2>
+      <div class="mb-3 flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3">
+        <div id="firmPhotoPreview" class="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-white"></div>
+        <div class="flex-1">
+          <p class="text-xs font-bold text-slate-700">Firm Profile Photo</p>
+          <div class="mt-1.5 flex gap-2">
+            <label class="cursor-pointer rounded-lg bg-[#0b4ea2] px-3 py-1.5 text-[11px] font-bold text-white">
+              📷 Choose Photo
+              <input id="firmPhotoInput" type="file" accept="image/*" class="hidden" onchange="handleFirmPhotoSelect(event)" />
+            </label>
+            <button type="button" onclick="removeFirmPhoto()" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-rose-600">Remove</button>
+          </div>
         </div>
       </div>
-      <label class="mb-1 block text-xs font-medium text-slate-500">Address / City (shown on PDF)</label>
-      <input id="firmAddrInput" type="text" placeholder="Shop address or city" class="mb-4 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm" />
+      <input id="firmNameInput" type="text" required placeholder="Business / Firm Name *" class="mb-2.5 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm" />
+      <input id="firmUpiInput" type="text" placeholder="Firm UPI ID (e.g. name@okaxis)" class="mb-2.5 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm" />
+      <div class="mb-2.5 grid grid-cols-2 gap-2">
+        <input id="firmPhoneInput" type="tel" placeholder="Phone (optional)" class="rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+        <input id="firmGstInput" type="text" placeholder="GSTIN (optional)" class="rounded-xl border border-slate-200 px-3 py-2 text-sm uppercase" />
+      </div>
+      <input id="firmAddrInput" type="text" placeholder="Address / City (shown on PDF)" class="mb-4 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm" />
       <div class="flex gap-2">
         <button type="button" onclick="closeModal('settingsModal')" class="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-medium">Cancel</button>
         <button type="submit" class="flex-1 rounded-xl bg-[#0b4ea2] py-2.5 text-sm font-semibold text-white">Save Firm</button>
@@ -103,7 +123,7 @@
     </form>
   </div>
 
-  <!-- Add Party Modal (with Phone Contacts Picker) -->
+  <!-- Add Party Modal -->
   <div id="partyModal" class="fixed inset-0 z-30 hidden items-end justify-center bg-black/50 sm:items-center">
     <form id="partyForm" class="w-full max-w-md rounded-t-3xl bg-white p-5 sm:rounded-3xl">
       <h2 id="partyModalTitle" class="mb-3 text-lg font-bold">Add Customer</h2>
@@ -111,12 +131,10 @@
         <button type="button" id="roleBtnCustomer" onclick="setFormRole('CUSTOMER')" class="flex-1 rounded-xl border py-2 text-xs font-bold">CUSTOMER</button>
         <button type="button" id="roleBtnSupplier" onclick="setFormRole('SUPPLIER')" class="flex-1 rounded-xl border py-2 text-xs font-bold">SUPPLIER</button>
       </div>
-      <button type="button" onclick="pickFromContacts()" class="mb-3 flex w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 py-2.5 text-xs font-bold text-blue-700 hover:bg-blue-100">
-        📇 Pick Directly from Phone Contacts
-      </button>
-      <input id="partyName" type="text" required placeholder="Full Name / Business Name" class="mb-3 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-700 focus:outline-none" />
-      <input id="partyPhone" type="tel" placeholder="WhatsApp Number (10 digits, optional)" class="mb-3 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-700 focus:outline-none" />
-      <input id="partyUpi" type="text" placeholder="Their UPI ID (optional, e.g. name@okaxis)" class="mb-4 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-700 focus:outline-none" />
+      <button type="button" onclick="pickFromContacts()" class="mb-3 flex w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 py-2.5 text-xs font-bold text-blue-700">📇 Pick Directly from Phone Contacts</button>
+      <input id="partyName" type="text" required placeholder="Full Name / Business Name" class="mb-3 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm" />
+      <input id="partyPhone" type="tel" placeholder="WhatsApp Number (10 digits, optional)" class="mb-3 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm" />
+      <input id="partyUpi" type="text" placeholder="Their UPI ID (optional)" class="mb-4 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm" />
       <div class="flex gap-2">
         <button type="button" onclick="closeModal('partyModal')" class="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-medium">Cancel</button>
         <button type="submit" class="flex-1 rounded-xl bg-[#b80054] py-2.5 text-sm font-semibold text-white">Save</button>
@@ -124,21 +142,19 @@
     </form>
   </div>
 
-  <!-- Add Entry Modal (with Date Picker) -->
+  <!-- Add Entry Modal -->
   <div id="entryModal" class="fixed inset-0 z-30 hidden items-end justify-center bg-black/50 sm:items-center">
     <form id="entryForm" class="w-full max-w-md rounded-t-3xl bg-white p-5 sm:rounded-3xl">
       <h2 id="entryModalTitle" class="mb-4 text-lg font-bold">Add Entry</h2>
-      <input id="entryAmount" type="number" step="0.01" min="0.01" required placeholder="Amount in ₹" class="mb-3 w-full rounded-xl border border-slate-200 px-3.5 py-3 text-xl font-bold focus:border-blue-700 focus:outline-none" />
+      <input id="entryAmount" type="number" step="0.01" min="0.01" required placeholder="Amount in ₹" class="mb-3 w-full rounded-xl border border-slate-200 px-3.5 py-3 text-xl font-bold" />
       <label class="mb-1 block text-xs font-medium text-slate-500">Entry Date (Day / Month / Year)</label>
-      <input id="entryDate" type="date" required class="mb-3 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-700 focus:outline-none" />
-      <input id="entryNote" type="text" placeholder="Item / Note (optional)" class="mb-3 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-700 focus:outline-none" />
-      <div class="mb-3 flex items-center gap-2">
-        <label class="flex items-center gap-2 text-xs font-semibold text-slate-600">
-          <input id="entryIsUpi" type="checkbox" class="h-4 w-4 rounded accent-blue-700" onchange="toggleUtrField()" />
-          Mark as UPI Transaction
-        </label>
-      </div>
-      <input id="entryUtr" type="text" placeholder="UPI Ref / UTR Number (optional)" class="mb-4 hidden w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-700 focus:outline-none" />
+      <input id="entryDate" type="date" required class="mb-3 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm" />
+      <input id="entryNote" type="text" placeholder="Item / Note (optional)" class="mb-3 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm" />
+      <label class="mb-3 flex items-center gap-2 text-xs font-semibold text-slate-600">
+        <input id="entryIsUpi" type="checkbox" class="h-4 w-4 rounded accent-blue-700" onchange="toggleUtrField()" />
+        Mark as UPI Transaction
+      </label>
+      <input id="entryUtr" type="text" placeholder="UPI Ref / UTR Number (optional)" class="mb-4 hidden w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm" />
       <div class="flex gap-2">
         <button type="button" onclick="closeModal('entryModal')" class="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-medium">Cancel</button>
         <button id="entrySubmitBtn" type="submit" class="flex-1 rounded-xl py-2.5 text-sm font-semibold text-white">Save Entry</button>
@@ -146,12 +162,11 @@
     </form>
   </div>
 
-  <!-- Smart UPI Recorder Modal -->
+  <!-- Smart UPI Modal -->
   <div id="upiModal" class="fixed inset-0 z-30 hidden items-end justify-center bg-black/50 sm:items-center">
     <form id="upiForm" class="w-full max-w-md rounded-t-3xl bg-white p-5 sm:rounded-3xl">
       <h2 class="mb-1 text-lg font-bold">Record UPI Transaction</h2>
-      <p class="mb-3 text-xs text-slate-500">Paste any bank/GPay/PhonePe SMS to auto-fill, or enter details below.</p>
-      <textarea id="upiSmsInput" rows="2" placeholder="Paste UPI SMS here (e.g. 'Rs. 1,250 credited via UPI from Ramesh Ref 432198')" oninput="parseUpiSms()" class="mb-3 w-full rounded-xl border border-blue-200 bg-blue-50/50 p-2.5 text-xs focus:border-blue-600 focus:outline-none"></textarea>
+      <textarea id="upiSmsInput" rows="2" placeholder="Paste UPI SMS here to auto-fill..." oninput="parseUpiSms()" class="mb-3 w-full rounded-xl border border-blue-200 bg-blue-50/50 p-2.5 text-xs"></textarea>
       <div class="mb-3 flex gap-2">
         <button type="button" id="upiTypeGot" onclick="setUpiType('GOT')" class="flex-1 rounded-xl border py-2 text-xs font-bold">RECEIVED (YOU GOT)</button>
         <button type="button" id="upiTypeGave" onclick="setUpiType('GAVE')" class="flex-1 rounded-xl border py-2 text-xs font-bold">PAID (YOU GAVE)</button>
@@ -169,7 +184,7 @@
       <div class="flex gap-2">
         <button type="button" onclick="closeModal('upiModal')" class="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-medium">Cancel</button>
         <button type="button" id="upiLaunchPayBtn" onclick="launchUpiPayApp()" class="hidden rounded-xl bg-amber-500 px-3 py-2.5 text-xs font-bold text-white">Pay Now</button>
-        <button type="submit" class="flex-1 rounded-xl bg-[#0b4ea2] py-2.5 text-sm font-semibold text-white">Save to Ledger</button>
+        <button type="submit" class="flex-1 rounded-xl bg-[#0b4ea2] py-2.5 text-sm font-semibold text-white">Save</button>
       </div>
     </form>
   </div>
@@ -178,7 +193,6 @@
   <div id="pinSetupModal" class="fixed inset-0 z-40 hidden items-end justify-center bg-black/50 sm:items-center">
     <form id="pinSetupForm" class="w-full max-w-md rounded-t-3xl bg-white p-5 sm:rounded-3xl">
       <h2 class="mb-2 text-lg font-bold">Set 4-Digit App Lock PIN</h2>
-      <p class="mb-4 text-xs text-slate-500">SB KHATA will ask for this PIN every time you open the app.</p>
       <input id="newPinInput" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required placeholder="Enter 4-digit PIN" class="mb-3 w-full rounded-xl border border-slate-200 px-3.5 py-3 text-center text-xl font-bold tracking-widest" />
       <input id="confirmPinInput" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required placeholder="Confirm 4-digit PIN" class="mb-4 w-full rounded-xl border border-slate-200 px-3.5 py-3 text-center text-xl font-bold tracking-widest" />
       <div class="flex gap-2">
@@ -190,459 +204,360 @@
 
   <script>
     const STATE_KEY = 'sb_khata_firms_v2';
-    const OLD_DATA_KEY = 'sb_khata_customers_v1';
-    const OLD_SETTINGS_KEY = 'sb_khata_settings_v1';
-
-    const AVATAR_COLORS = [
-      'bg-indigo-700', 'bg-teal-600', 'bg-pink-600', 'bg-amber-600',
-      'bg-green-600', 'bg-orange-600', 'bg-blue-600', 'bg-rose-500'
-    ];
+    const DRIVE_BACKUP_NAME = 'SB_KHATA_CLOUD_BACKUP.json';
+    const AVATAR_COLORS = ['bg-indigo-700', 'bg-teal-600', 'bg-pink-600', 'bg-amber-600', 'bg-green-600', 'bg-orange-600', 'bg-blue-600', 'bg-rose-500'];
 
     function loadInitialState() {
       const saved = localStorage.getItem(STATE_KEY);
       if (saved) {
         try {
-          const parsed = JSON.parse(saved);
-          if (parsed && Array.isArray(parsed.firms) && parsed.firms.length) {
-            return {
-              account: parsed.account || { phone: '', name: '' },
-              security: parsed.security || { lockEnabled: false, pin: '' },
-              lastBackup: parsed.lastBackup || null,
-              ...parsed
-            };
+          const p = JSON.parse(saved);
+          if (p && Array.isArray(p.firms) && p.firms.length) {
+            return { account: { phone: '', name: '' }, security: { lockEnabled: false, pin: '' }, googleClientId: '', lastBackup: null, lastGoogleBackup: null, ...p };
           }
         } catch {}
       }
-      const oldParties = (JSON.parse(localStorage.getItem(OLD_DATA_KEY) || '[]')).map(p => ({ role: 'CUSTOMER', upiId: '', ...p }));
-      const oldSettings = JSON.parse(localStorage.getItem(OLD_SETTINGS_KEY) || '{"shopName":"SB KHATA","upiId":""}');
-      const firstFirm = {
-        id: 'f_' + Date.now(),
-        name: oldSettings.shopName || 'SB KHATA',
-        upiId: oldSettings.upiId || '',
-        phone: '',
-        gstin: '',
-        address: '',
-        parties: oldParties
-      };
-      return {
-        activeFirmId: firstFirm.id,
-        firms: [firstFirm],
-        account: { phone: '', name: '' },
-        security: { lockEnabled: false, pin: '' },
-        lastBackup: null
-      };
+      const oldParties = (JSON.parse(localStorage.getItem('sb_khata_customers_v1') || '[]')).map(p => ({ role: 'CUSTOMER', upiId: '', ...p }));
+      const oldSet = JSON.parse(localStorage.getItem('sb_khata_settings_v1') || '{"shopName":"SB KHATA","upiId":""}');
+      const f = { id: 'f_' + Date.now(), name: oldSet.shopName || 'SB KHATA', upiId: oldSet.upiId || '', phone: '', gstin: '', address: '', photo: '', parties: oldParties };
+      return { activeFirmId: f.id, firms: [f], account: { phone: '', name: '' }, security: { lockEnabled: false, pin: '' }, googleClientId: '', lastBackup: null, lastGoogleBackup: null };
     }
 
     let state = loadInitialState();
     const saveState = () => localStorage.setItem(STATE_KEY, JSON.stringify(state));
     const getActiveFirm = () => state.firms.find(f => f.id === state.activeFirmId) || state.firms[0];
 
-    let activeTab = 'CUSTOMER';
-    let bottomNav = 'PARTIES'; // 'PARTIES' | 'UPI' | 'MORE'
-    let selectedId = null;
-    let searchQuery = '';
-    let filterMode = 'ALL';
-    let showFilterBar = false;
-    let monthFilter = 'ALL';
-    let formRole = 'CUSTOMER';
-    let currentEntryType = 'GAVE';
-    let upiEntryType = 'GOT';
-    let editingFirmId = null;
-    let isListening = false;
-    let isLocked = Boolean(state.security && state.security.lockEnabled && state.security.pin);
-    let enteredPin = '';
+    let activeTab = 'CUSTOMER', bottomNav = 'PARTIES', selectedId = null, searchQuery = '', filterMode = 'ALL', showFilterBar = false, monthFilter = 'ALL';
+    let formRole = 'CUSTOMER', currentEntryType = 'GAVE', upiEntryType = 'GOT', editingFirmId = null, tempFirmPhoto = '', isListening = false;
+    let isLocked = Boolean(state.security?.lockEnabled && state.security?.pin), enteredPin = '', pendingResetCode = null, pendingResetExpiry = 0;
 
     const esc = (s = '') => String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
     const fmt = (n) => Number(n || 0).toLocaleString('en-IN');
     const calcBal = (txs) => txs.reduce((sum, t) => t.type === 'GAVE' ? sum + Number(t.amount) : sum - Number(t.amount), 0);
-
-    const todayYmd = () => {
-      const d = new Date();
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    };
-    const toMonthKey = (iso) => {
-      const d = new Date(iso);
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-    };
-    const formatMonthLabel = (ym) => {
-      if (ym === 'ALL') return 'All Months';
-      const [y, m] = ym.split('-');
-      return new Date(Number(y), Number(m) - 1, 1).toLocaleString('en-IN', { month: 'short', year: 'numeric' });
-    };
-    const formatEntryDate = (iso) => new Date(iso).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    const todayYmd = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+    const toMonthKey = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; };
+    const formatMonthLabel = (ym) => ym === 'ALL' ? 'All Months' : new Date(Number(ym.split('-')[0]), Number(ym.split('-')[1])-1, 1).toLocaleString('en-IN', { month:'short', year:'numeric' });
+    const formatEntryDate = (iso) => new Date(iso).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' });
     const ymdToIso = (ymd) => (!ymd || ymd === todayYmd()) ? new Date().toISOString() : new Date(`${ymd}T12:00:00`).toISOString();
 
-    const SB_LOGO_SVG = `
-      <svg viewBox="0 0 120 120" class="h-8 w-8 shrink-0 rounded-lg bg-white p-0.5 shadow-xs">
-        <rect x="3" y="3" width="114" height="114" rx="24" fill="#ffffff" stroke="#162b49" stroke-width="4"/>
-        <path d="M22 30 C38 30 50 35 60 44 L60 94 C50 86 38 82 22 82 Z" fill="none" stroke="#162b49" stroke-width="5" stroke-linejoin="round"/>
-        <path d="M98 30 C82 30 70 35 60 44 L60 94 C70 86 82 82 98 82 Z" fill="none" stroke="#16a34a" stroke-width="5" stroke-linejoin="round"/>
-        <text x="41" y="68" text-anchor="middle" font-family="system-ui,sans-serif" font-size="34" font-weight="900" fill="#162b49">S</text>
-        <text x="79" y="68" text-anchor="middle" font-family="system-ui,sans-serif" font-size="34" font-weight="900" fill="#f59e0b">B</text>
-        <path d="M47 62 L58 73 L79 47" fill="none" stroke="#16a34a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-    `;
+    const SB_LOGO_SVG = `<svg viewBox="0 0 120 120" class="h-full w-full"><rect x="3" y="3" width="114" height="114" rx="24" fill="#ffffff" stroke="#162b49" stroke-width="4"/><path d="M22 30 C38 30 50 35 60 44 L60 94 C50 86 38 82 22 82 Z" fill="none" stroke="#162b49" stroke-width="5" stroke-linejoin="round"/><path d="M98 30 C82 30 70 35 60 44 L60 94 C70 86 82 82 98 82 Z" fill="none" stroke="#16a34a" stroke-width="5" stroke-linejoin="round"/><text x="41" y="68" text-anchor="middle" font-family="system-ui,sans-serif" font-size="34" font-weight="900" fill="#162b49">S</text><text x="79" y="68" text-anchor="middle" font-family="system-ui,sans-serif" font-size="34" font-weight="900" fill="#f59e0b">B</text><path d="M47 62 L58 73 L79 47" fill="none" stroke="#16a34a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
-    function getAvatarColor(name = '') {
-      let hash = 0;
-      for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
-      return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+    function renderFirmLogo(firm, sizeCls = 'h-8 w-8') {
+      if (firm && firm.photo) return `<img src="${firm.photo}" alt="logo" class="${sizeCls} shrink-0 rounded-lg bg-white object-cover shadow-xs" />`;
+      return `<div class="${sizeCls} shrink-0 rounded-lg bg-white p-0.5 shadow-xs">${SB_LOGO_SVG}</div>`;
     }
 
-    function getInitials(name = '') {
-      const parts = name.trim().split(/\s+/).filter(Boolean);
-      if (!parts.length) return '?';
-      return (parts.length === 1 ? parts[0].slice(0, 2) : parts[0][0] + parts[1][0]).toUpperCase();
-    }
+    function getAvatarColor(name = '') { let h = 0; for (let i = 0; i < name.length; i++) h = name.charCodeAt(i) + ((h << 5) - h); return AVATAR_COLORS[Math.abs(h) % AVATAR_COLORS.length]; }
+    function getInitials(name = '') { const p = name.trim().split(/\s+/).filter(Boolean); return !p.length ? '?' : (p.length === 1 ? p[0].slice(0,2) : p[0][0]+p[1][0]).toUpperCase(); }
+    function timeAgo(iso) { if (!iso) return 'No entries yet'; const d = Math.floor((Date.now()-new Date(iso).getTime())/1000); return d<60?'Just now':d<3600?`${Math.floor(d/60)} min ago`:d<86400?`${Math.floor(d/3600)} hours ago`:d<172800?'Yesterday':formatEntryDate(iso); }
+    function openModal(id) { const el = document.getElementById(id); el.classList.remove('hidden'); el.classList.add('flex'); }
+    function closeModal(id) { const el = document.getElementById(id); el.classList.add('hidden'); el.classList.remove('flex'); }
 
-    function timeAgo(iso) {
-      if (!iso) return 'No entries yet';
-      const diff = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
-      if (diff < 60) return 'Just now';
-      if (diff < 3600) return `${Math.floor(diff / 60)} min ago`;
-      if (diff < 86400) return `${Math.floor(diff / 3600)} hours ago`;
-      if (diff < 172800) return 'Yesterday';
-      return formatEntryDate(iso);
-    }
-
-    function openModal(id) {
-      const el = document.getElementById(id);
-      el.classList.remove('hidden');
-      el.classList.add('flex');
-    }
-
-    function closeModal(id) {
-      const el = document.getElementById(id);
-      el.classList.add('hidden');
-      el.classList.remove('flex');
-    }
-
-    // --- Phone Login & App Lock ---
-    function syncAuthOverlays() {
-      document.getElementById('loginLogoSlot').innerHTML = SB_LOGO_SVG;
-      document.getElementById('lockLogoSlot').innerHTML = SB_LOGO_SVG;
-
-      const loginEl = document.getElementById('loginScreen');
-      const lockEl = document.getElementById('lockScreen');
-
-      if (!state.account || !state.account.phone) {
-        loginEl.classList.remove('hidden');
-        loginEl.classList.add('flex');
-        lockEl.classList.add('hidden');
-        return;
-      } else {
-        loginEl.classList.add('hidden');
-        loginEl.classList.remove('flex');
-      }
-
-      if (isLocked && state.security?.lockEnabled && state.security?.pin) {
-        lockEl.classList.remove('hidden');
-        lockEl.classList.add('flex');
-        renderPinDots();
-      } else {
-        lockEl.classList.add('hidden');
-        lockEl.classList.remove('flex');
-      }
-    }
-
-    function renderPinDots() {
-      document.getElementById('pinDots').innerHTML = [0,1,2,3].map(i =>
-        `<span class="h-4 w-4 rounded-full border-2 border-white ${i < enteredPin.length ? 'bg-white' : 'bg-transparent'}"></span>`
-      ).join('');
-    }
-
-    function pressPin(d) {
-      if (enteredPin.length >= 4) return;
-      enteredPin += d;
-      renderPinDots();
-      if (enteredPin.length === 4) {
-        if (enteredPin === state.security.pin) {
-          isLocked = false;
-          enteredPin = '';
-          syncAuthOverlays();
-        } else {
-          document.getElementById('lockMsg').textContent = 'Wrong PIN — try again';
-          enteredPin = '';
-          setTimeout(() => {
-            document.getElementById('lockMsg').textContent = 'Enter your 4-digit App PIN';
-            renderPinDots();
-          }, 700);
-        }
-      }
-    }
-    function backPin() { enteredPin = enteredPin.slice(0, -1); renderPinDots(); }
-    function clearPin() { enteredPin = ''; renderPinDots(); }
-
-    function lockNow() {
-      if (!state.security.lockEnabled) return openPinSetup();
-      isLocked = true;
-      enteredPin = '';
-      syncAuthOverlays();
-    }
-
-    function openPinSetup() {
-      document.getElementById('newPinInput').value = '';
-      document.getElementById('confirmPinInput').value = '';
-      openModal('pinSetupModal');
-    }
-
-    function disableAppLock() {
-      if (!confirm('Turn off 4-digit App Lock?')) return;
-      state.security = { lockEnabled: false, pin: '' };
-      saveState();
-      render();
-    }
-
-    function logoutPhone() {
-      if (!confirm('Switch phone number? Your local ledger data will stay saved on this device.')) return;
-      state.account = { phone: '', name: '' };
-      saveState();
-      syncAuthOverlays();
-    }
-
-    // --- Direct Phone Contact Picker ---
-    async function pickFromContacts() {
-      if ('contacts' in navigator && 'select' in navigator.contacts) {
-        try {
-          const picked = await navigator.contacts.select(['name', 'tel'], { multiple: false });
-          if (picked && picked.length) {
-            const c = picked[0];
-            if (c.name && c.name.length) document.getElementById('partyName').value = c.name[0];
-            if (c.tel && c.tel.length) {
-              const digits = c.tel[0].replace(/\D/g, '');
-              document.getElementById('partyPhone').value = digits.length > 10 ? digits.slice(-10) : digits;
-            }
-          }
-        } catch (err) {
-          alert('Could not open contacts. You can type the name and number below.');
-        }
-      } else {
-        alert('Direct Contact Picker works in Google Chrome on Android. Please type the name and phone number below.');
-      }
-    }
-
-    // --- Backup & Restore (.json) ---
-    async function downloadBackup() {
-      state.lastBackup = new Date().toISOString();
-      saveState();
-      const jsonStr = JSON.stringify(state, null, 2);
-      const fileName = `SB_KHATA_BACKUP_${state.account.phone || 'data'}_${todayYmd()}.json`;
-      const blob = new Blob([jsonStr], { type: 'application/json' });
-
-      try {
-        const file = new File([blob], fileName, { type: 'application/json' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title: 'SB KHATA Backup', text: 'Full SB KHATA backup file' });
-          render();
-          return;
-        }
-      } catch (err) {
-        if (err && err.name === 'AbortError') return;
-      }
-
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = fileName;
-      a.click();
-      render();
-    }
-
-    function triggerRestore() {
-      document.getElementById('restoreFileInput').click();
-    }
-
-    function handleRestoreFile(e) {
+    // --- Firm Gallery Photo Compression ---
+    function handleFirmPhotoSelect(e) {
       const file = e.target.files?.[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        try {
-          const parsed = JSON.parse(reader.result);
-          if (!parsed || !Array.isArray(parsed.firms) || !parsed.firms.length) {
-            return alert('Invalid SB KHATA backup file.');
-          }
-          if (!confirm(`Restore ${parsed.firms.length} business firm(s)? This replaces current data on this phone.`)) return;
-          state = {
-            account: state.account,
-            security: state.security,
-            ...parsed
-          };
-          saveState();
-          selectedId = null;
-          bottomNav = 'PARTIES';
-          alert('Backup restored successfully!');
-          render();
-        } catch {
-          alert('Could not read backup file.');
-        }
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const size = 160;
+          canvas.width = size; canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          const minSide = Math.min(img.width, img.height);
+          const sx = (img.width - minSide) / 2, sy = (img.height - minSide) / 2;
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+          tempFirmPhoto = canvas.toDataURL('image/jpeg', 0.8);
+          updateFirmPhotoPreview();
+        };
+        img.src = reader.result;
       };
-      reader.readAsText(file);
+      reader.readAsDataURL(file);
       e.target.value = '';
     }
-
-    // --- Business Firm Management ---
-    function openFirmsModal() {
-      document.getElementById('firmSearchInput').value = '';
-      renderFirmsList();
-      openModal('firmsModal');
+    function removeFirmPhoto() { tempFirmPhoto = ''; updateFirmPhotoPreview(); }
+    function updateFirmPhotoPreview() {
+      const el = document.getElementById('firmPhotoPreview');
+      el.innerHTML = tempFirmPhoto ? `<img src="${tempFirmPhoto}" class="h-full w-full object-cover" />` : `<div class="h-full w-full p-1">${SB_LOGO_SVG}</div>`;
     }
 
+    // --- Auth, PIN Lock & Forgot PIN (WhatsApp) ---
+    function syncAuthOverlays() {
+      const active = getActiveFirm();
+      document.getElementById('loginLogoSlot').innerHTML = renderFirmLogo(active, 'h-10 w-10');
+      document.getElementById('lockLogoSlot').innerHTML = renderFirmLogo(active, 'h-12 w-12');
+      const loginEl = document.getElementById('loginScreen'), lockEl = document.getElementById('lockScreen');
+      if (!state.account?.phone) {
+        loginEl.classList.remove('hidden'); loginEl.classList.add('flex'); lockEl.classList.add('hidden'); return;
+      }
+      loginEl.classList.add('hidden'); loginEl.classList.remove('flex');
+      if (isLocked && state.security?.lockEnabled && state.security?.pin) {
+        lockEl.classList.remove('hidden'); lockEl.classList.add('flex'); renderPinDots();
+      } else {
+        lockEl.classList.add('hidden'); lockEl.classList.remove('flex');
+      }
+    }
+    function renderPinDots() { document.getElementById('pinDots').innerHTML = [0,1,2,3].map(i => `<span class="h-4 w-4 rounded-full border-2 border-white ${i < enteredPin.length ? 'bg-white' : 'bg-transparent'}"></span>`).join(''); }
+    function pressPin(d) {
+      if (enteredPin.length >= 4) return;
+      enteredPin += d; renderPinDots();
+      if (enteredPin.length === 4) {
+        if (enteredPin === state.security.pin) { isLocked = false; enteredPin = ''; syncAuthOverlays(); }
+        else { document.getElementById('lockMsg').textContent = 'Wrong PIN — try again'; enteredPin = ''; setTimeout(() => { document.getElementById('lockMsg').textContent = 'Enter your 4-digit App PIN'; renderPinDots(); }, 700); }
+      }
+    }
+    function backPin() { enteredPin = enteredPin.slice(0, -1); renderPinDots(); }
+    function clearPin() { enteredPin = ''; renderPinDots(); }
+    function lockNow() { if (!state.security.lockEnabled) return openPinSetup(); isLocked = true; enteredPin = ''; syncAuthOverlays(); }
+    function openPinSetup() { document.getElementById('newPinInput').value = ''; document.getElementById('confirmPinInput').value = ''; openModal('pinSetupModal'); }
+    function disableAppLock() { if (!confirm('Turn off 4-digit App Lock?')) return; state.security = { lockEnabled: false, pin: '' }; saveState(); render(); }
+    function logoutPhone() { if (!confirm('Switch mobile number?')) return; state.account = { phone: '', name: '' }; saveState(); syncAuthOverlays(); }
+
+    function startForgotPin() {
+      const phone = state.account?.phone || '';
+      if (!phone) return alert('No mobile number saved.');
+      pendingResetCode = null;
+      document.getElementById('forgotPhoneLabel').textContent = `Registered WhatsApp: +91 ${phone}`;
+      document.getElementById('resetCodeInput').value = '';
+      document.getElementById('resetNewPinInput').value = '';
+      openModal('forgotPinModal');
+    }
+    function sendResetCodeWhatsApp() {
+      const phone = (state.account?.phone || '').replace(/\D/g, '');
+      if (phone.length !== 10) return alert('Invalid mobile number.');
+      pendingResetCode = String(Math.floor(100000 + Math.random() * 900000));
+      pendingResetExpiry = Date.now() + 5 * 60 * 1000;
+      const msg = `SB KHATA PIN Reset Code: ${pendingResetCode}\nValid for 5 minutes.`;
+      window.open(`https://wa.me/91${phone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+    }
+
+    // --- Google Drive Account Backup & Restore ---
+    function saveGoogleClientId() {
+      const val = document.getElementById('googleClientIdInput')?.value.trim() || '';
+      state.googleClientId = val;
+      saveState();
+      alert(val ? 'Google Client ID saved!' : 'Google Client ID cleared.');
+      render();
+    }
+
+    function withGoogleDriveToken(callback) {
+      if (!state.googleClientId) {
+        alert('To sync directly to Google Drive, paste your free Google OAuth Client ID first—or tap "Backup File" below and choose Google Drive from the Share menu.');
+        return;
+      }
+      if (!window.google?.accounts?.oauth2) return alert('Google Sign-In library is loading. Please try again in a moment.');
+      const tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: state.googleClientId,
+        scope: 'https://www.googleapis.com/auth/drive.file',
+        callback: (resp) => {
+          if (resp.error) return alert('Google Sign-In failed: ' + resp.error);
+          callback(resp.access_token);
+        }
+      });
+      tokenClient.requestAccessToken({ prompt: '' });
+    }
+
+    function backupToGoogleDrive() {
+      withGoogleDriveToken(async (token) => {
+        try {
+          const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=name='${DRIVE_BACKUP_NAME}' and trashed=false&fields=files(id)`, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          const found = await searchRes.json();
+          const existingId = found.files?.[0]?.id;
+          state.lastGoogleBackup = new Date().toISOString();
+          saveState();
+
+          const metadata = { name: DRIVE_BACKUP_NAME, mimeType: 'application/json' };
+          const form = new FormData();
+          form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+          form.append('file', new Blob([JSON.stringify(state)], { type: 'application/json' }));
+
+          const url = existingId
+            ? `https://www.googleapis.com/upload/drive/v3/files/${existingId}?uploadType=multipart`
+            : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+          const upRes = await fetch(url, {
+            method: existingId ? 'PATCH' : 'POST',
+            headers: { Authorization: `Bearer ${token}` },
+            body: form
+          });
+          if (!upRes.ok) throw new Error('Upload failed');
+          alert('Backed up to your Google Drive successfully!');
+          render();
+        } catch (err) {
+          alert('Google Drive backup error: ' + err.message);
+        }
+      });
+    }
+
+    function restoreFromGoogleDrive() {
+      withGoogleDriveToken(async (token) => {
+        try {
+          const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=name='${DRIVE_BACKUP_NAME}' and trashed=false&fields=files(id,modifiedTime)`, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          const found = await searchRes.json();
+          const fileId = found.files?.[0]?.id;
+          if (!fileId) return alert('No SB KHATA backup found in your Google Drive yet.');
+          const fileRes = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          const parsed = await fileRes.json();
+          if (!parsed?.firms?.length) return alert('Invalid backup in Google Drive.');
+          if (!confirm(`Restore ${parsed.firms.length} firm(s) from Google Drive?`)) return;
+          state = { ...state, ...parsed, googleClientId: state.googleClientId };
+          saveState();
+          selectedId = null; bottomNav = 'PARTIES';
+          alert('Restored from Google Drive!');
+          render();
+        } catch (err) {
+          alert('Google Drive restore error: ' + err.message);
+        }
+      });
+    }
+
+    // --- Local File Backup & Restore ---
+    async function downloadBackup() {
+      state.lastBackup = new Date().toISOString(); saveState();
+      const fileName = `SB_KHATA_BACKUP_${state.account.phone || 'data'}_${todayYmd()}.json`;
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      try {
+        const file = new File([blob], fileName, { type: 'application/json' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: 'SB KHATA Backup', text: 'Save to Google Drive or WhatsApp' });
+          render(); return;
+        }
+      } catch (err) { if (err?.name === 'AbortError') return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileName; a.click(); render();
+    }
+    function triggerRestore() { document.getElementById('restoreFileInput').click(); }
+    function handleRestoreFile(e) {
+      const file = e.target.files?.[0]; if (!file) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const parsed = JSON.parse(r.result);
+          if (!parsed?.firms?.length) return alert('Invalid backup file.');
+          if (!confirm(`Restore ${parsed.firms.length} firm(s)?`)) return;
+          state = { ...state, ...parsed }; saveState(); selectedId = null; bottomNav = 'PARTIES';
+          alert('Backup restored!'); render();
+        } catch { alert('Could not read backup file.'); }
+      };
+      r.readAsText(file); e.target.value = '';
+    }
+
+    // --- Contacts Picker ---
+    async function pickFromContacts() {
+      if ('contacts' in navigator && 'select' in navigator.contacts) {
+        try {
+          const picked = await navigator.contacts.select(['name', 'tel'], { multiple: false });
+          if (picked?.length) {
+            if (picked[0].name?.[0]) document.getElementById('partyName').value = picked[0].name[0];
+            if (picked[0].tel?.[0]) { const d = picked[0].tel[0].replace(/\D/g, ''); document.getElementById('partyPhone').value = d.length > 10 ? d.slice(-10) : d; }
+          }
+        } catch { alert('Could not open contacts. Please type name & number.'); }
+      } else alert('Direct Contact Picker works in Google Chrome on Android. Please type name & number below.');
+    }
+
+    // --- Firms & Parties ---
+    function openFirmsModal() { document.getElementById('firmSearchInput').value = ''; renderFirmsList(); openModal('firmsModal'); }
     function renderFirmsList() {
       const q = (document.getElementById('firmSearchInput').value || '').trim().toLowerCase();
       const active = getActiveFirm();
-      const filtered = state.firms.filter(f => f.name.toLowerCase().includes(q));
-      document.getElementById('firmsList').innerHTML = filtered.map(f => {
-        const isCurrent = f.id === active.id;
-        return `
-          <div class="flex items-center justify-between rounded-2xl border p-3 ${isCurrent ? 'border-blue-600 bg-blue-50/70' : 'border-slate-200 bg-white'}">
-            <button type="button" onclick="switchFirm('${f.id}')" class="flex-1 text-left">
-              <div class="flex items-center gap-2">
-                <p class="font-bold text-slate-800">${esc(f.name)}</p>
-                ${isCurrent ? '<span class="rounded bg-blue-700 px-1.5 py-0.5 text-[10px] font-bold text-white">ACTIVE</span>' : ''}
-              </div>
-              <p class="text-[11px] text-slate-500">${f.parties.length} parties${f.upiId ? ' • ' + esc(f.upiId) : ''}</p>
-            </button>
-            <div class="flex gap-1.5">
-              <button type="button" onclick="openFirmEditor('${f.id}')" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700">Edit</button>
-              ${state.firms.length > 1 ? `<button type="button" onclick="deleteFirm('${f.id}')" class="rounded-lg bg-rose-50 px-2 py-1 text-xs font-bold text-rose-600">✕</button>` : ''}
+      document.getElementById('firmsList').innerHTML = state.firms.filter(f => f.name.toLowerCase().includes(q)).map(f => `
+        <div class="flex items-center justify-between rounded-2xl border p-3 ${f.id===active.id ? 'border-blue-600 bg-blue-50/70' : 'border-slate-200 bg-white'}">
+          <button type="button" onclick="switchFirm('${f.id}')" class="flex flex-1 items-center gap-2.5 text-left">
+            ${renderFirmLogo(f, 'h-9 w-9')}
+            <div>
+              <p class="text-sm font-bold text-slate-800">${esc(f.name)} ${f.id===active.id ? '<span class="rounded bg-blue-700 px-1.5 py-0.5 text-[9px] text-white">ACTIVE</span>' : ''}</p>
+              <p class="text-[11px] text-slate-500">${f.parties.length} parties</p>
             </div>
+          </button>
+          <div class="flex gap-1.5">
+            <button type="button" onclick="openFirmEditor('${f.id}')" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold">Edit</button>
+            ${state.firms.length > 1 ? `<button type="button" onclick="deleteFirm('${f.id}')" class="rounded-lg bg-rose-50 px-2 py-1 text-xs font-bold text-rose-600">✕</button>` : ''}
           </div>
-        `;
-      }).join('');
+        </div>
+      `).join('');
     }
-
-    function switchFirm(firmId) {
-      state.activeFirmId = firmId;
-      selectedId = null;
-      searchQuery = '';
-      filterMode = 'ALL';
-      monthFilter = 'ALL';
-      saveState();
-      closeModal('firmsModal');
-      render();
+    function switchFirm(id) { state.activeFirmId = id; selectedId = null; searchQuery = ''; filterMode = 'ALL'; monthFilter = 'ALL'; saveState(); closeModal('firmsModal'); render(); }
+    function openFirmEditor(id = null) {
+      editingFirmId = id;
+      const f = id ? state.firms.find(x => x.id === id) : null;
+      tempFirmPhoto = f?.photo || '';
+      document.getElementById('firmFormTitle').textContent = f ? 'Edit Business Profile' : 'Add New Business Firm';
+      document.getElementById('firmNameInput').value = f?.name || '';
+      document.getElementById('firmUpiInput').value = f?.upiId || '';
+      document.getElementById('firmPhoneInput').value = f?.phone || '';
+      document.getElementById('firmGstInput').value = f?.gstin || '';
+      document.getElementById('firmAddrInput').value = f?.address || '';
+      updateFirmPhotoPreview();
+      closeModal('firmsModal'); openModal('settingsModal');
     }
-
-    function openFirmEditor(firmId = null) {
-      editingFirmId = firmId;
-      const firm = firmId ? state.firms.find(f => f.id === firmId) : null;
-      document.getElementById('firmFormTitle').textContent = firm ? 'Edit Business Profile' : 'Add New Business Firm';
-      document.getElementById('firmNameInput').value = firm ? firm.name : '';
-      document.getElementById('firmUpiInput').value = firm ? (firm.upiId || '') : '';
-      document.getElementById('firmPhoneInput').value = firm ? (firm.phone || '') : '';
-      document.getElementById('firmGstInput').value = firm ? (firm.gstin || '') : '';
-      document.getElementById('firmAddrInput').value = firm ? (firm.address || '') : '';
-      closeModal('firmsModal');
-      openModal('settingsModal');
-      setTimeout(() => document.getElementById('firmNameInput').focus(), 50);
-    }
-
-    function deleteFirm(firmId) {
-      if (state.firms.length <= 1) return;
-      if (!confirm('Delete this business firm and all its ledger data?')) return;
-      state.firms = state.firms.filter(f => f.id !== firmId);
-      if (state.activeFirmId === firmId) state.activeFirmId = state.firms[0].id;
-      selectedId = null;
-      saveState();
-      renderFirmsList();
-      render();
+    function deleteFirm(id) {
+      if (state.firms.length <= 1 || !confirm('Delete this business firm?')) return;
+      state.firms = state.firms.filter(f => f.id !== id);
+      if (state.activeFirmId === id) state.activeFirmId = state.firms[0].id;
+      selectedId = null; saveState(); renderFirmsList(); render();
     }
 
     function setFormRole(role) {
       formRole = role;
       document.getElementById('partyModalTitle').textContent = role === 'CUSTOMER' ? 'Add New Customer' : 'Add New Supplier';
-      document.getElementById('roleBtnCustomer').className = `flex-1 rounded-xl border py-2 text-xs font-bold ${role === 'CUSTOMER' ? 'bg-[#0b4ea2] text-white border-[#0b4ea2]' : 'bg-white text-slate-600 border-slate-200'}`;
-      document.getElementById('roleBtnSupplier').className = `flex-1 rounded-xl border py-2 text-xs font-bold ${role === 'SUPPLIER' ? 'bg-[#0b4ea2] text-white border-[#0b4ea2]' : 'bg-white text-slate-600 border-slate-200'}`;
+      document.getElementById('roleBtnCustomer').className = `flex-1 rounded-xl border py-2 text-xs font-bold ${role==='CUSTOMER'?'bg-[#0b4ea2] text-white border-[#0b4ea2]':'bg-white text-slate-600 border-slate-200'}`;
+      document.getElementById('roleBtnSupplier').className = `flex-1 rounded-xl border py-2 text-xs font-bold ${role==='SUPPLIER'?'bg-[#0b4ea2] text-white border-[#0b4ea2]':'bg-white text-slate-600 border-slate-200'}`;
     }
-
-    function openAddParty() {
-      document.getElementById('partyName').value = '';
-      document.getElementById('partyPhone').value = '';
-      document.getElementById('partyUpi').value = '';
-      setFormRole(activeTab);
-      openModal('partyModal');
-    }
-
-    function toggleUtrField() {
-      document.getElementById('entryUtr').classList.toggle('hidden', !document.getElementById('entryIsUpi').checked);
-    }
-
-    function openEntryModal(type, prefillAmt = '', prefillNote = '', isUpi = false) {
+    function openAddParty() { document.getElementById('partyName').value = ''; document.getElementById('partyPhone').value = ''; document.getElementById('partyUpi').value = ''; setFormRole(activeTab); openModal('partyModal'); }
+    function toggleUtrField() { document.getElementById('entryUtr').classList.toggle('hidden', !document.getElementById('entryIsUpi').checked); }
+    function openEntryModal(type, amt = '', note = '', isUpi = false) {
       currentEntryType = type;
       document.getElementById('entryModalTitle').textContent = type === 'GAVE' ? 'You Gave (Udhaar / Paid)' : 'You Got (Payment Received)';
-      document.getElementById('entrySubmitBtn').className = `flex-1 rounded-xl py-2.5 text-sm font-semibold text-white ${type === 'GAVE' ? 'bg-rose-600' : 'bg-emerald-600'}`;
-      document.getElementById('entryAmount').value = prefillAmt;
-      document.getElementById('entryDate').value = todayYmd();
-      document.getElementById('entryNote').value = prefillNote;
-      document.getElementById('entryIsUpi').checked = isUpi;
-      document.getElementById('entryUtr').value = '';
-      toggleUtrField();
-      openModal('entryModal');
-      setTimeout(() => document.getElementById('entryAmount').focus(), 50);
+      document.getElementById('entrySubmitBtn').className = `flex-1 rounded-xl py-2.5 text-sm font-semibold text-white ${type==='GAVE'?'bg-rose-600':'bg-emerald-600'}`;
+      document.getElementById('entryAmount').value = amt; document.getElementById('entryDate').value = todayYmd();
+      document.getElementById('entryNote').value = note; document.getElementById('entryIsUpi').checked = isUpi; document.getElementById('entryUtr').value = '';
+      toggleUtrField(); openModal('entryModal'); setTimeout(() => document.getElementById('entryAmount').focus(), 50);
     }
 
     function setUpiType(type) {
       upiEntryType = type;
-      document.getElementById('upiTypeGot').className = `flex-1 rounded-xl border py-2 text-xs font-bold ${type === 'GOT' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'}`;
-      document.getElementById('upiTypeGave').className = `flex-1 rounded-xl border py-2 text-xs font-bold ${type === 'GAVE' ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-slate-600 border-slate-200'}`;
+      document.getElementById('upiTypeGot').className = `flex-1 rounded-xl border py-2 text-xs font-bold ${type==='GOT'?'bg-emerald-600 text-white border-emerald-600':'bg-white text-slate-600 border-slate-200'}`;
+      document.getElementById('upiTypeGave').className = `flex-1 rounded-xl border py-2 text-xs font-bold ${type==='GAVE'?'bg-rose-600 text-white border-rose-600':'bg-white text-slate-600 border-slate-200'}`;
       updatePayBtnVisibility();
     }
-
     function updatePayBtnVisibility() {
-      const firm = getActiveFirm();
       const selId = document.getElementById('upiPartySelect').value;
-      const party = firm.parties.find(p => p.id === selId);
-      document.getElementById('upiLaunchPayBtn').classList.toggle('hidden', !(upiEntryType === 'GAVE' && party && party.upiId));
+      const party = getActiveFirm().parties.find(p => p.id === selId);
+      document.getElementById('upiLaunchPayBtn').classList.toggle('hidden', !(upiEntryType === 'GAVE' && party?.upiId));
       document.getElementById('upiNewPartyName').classList.toggle('hidden', selId !== '__NEW__');
     }
-
     function openUpiModal(preselectId = null) {
       const firm = getActiveFirm();
-      document.getElementById('upiSmsInput').value = '';
-      document.getElementById('upiAmount').value = '';
-      document.getElementById('upiDate').value = todayYmd();
-      document.getElementById('upiRef').value = '';
-      document.getElementById('upiNote').value = 'UPI Payment';
-      document.getElementById('upiNewPartyName').value = '';
-
+      document.getElementById('upiSmsInput').value = ''; document.getElementById('upiAmount').value = '';
+      document.getElementById('upiDate').value = todayYmd(); document.getElementById('upiRef').value = '';
+      document.getElementById('upiNote').value = 'UPI Payment'; document.getElementById('upiNewPartyName').value = '';
       const sel = document.getElementById('upiPartySelect');
-      sel.innerHTML = [
-        ...firm.parties.map(p => `<option value="${p.id}">${esc(p.name)} (${p.role === 'SUPPLIER' ? 'Supplier' : 'Customer'})</option>`),
-        `<option value="__NEW__">+ Create New ${activeTab === 'SUPPLIER' ? 'Supplier' : 'Customer'}</option>`
-      ].join('');
-      sel.value = preselectId || (firm.parties[0]?.id || '__NEW__');
-      sel.onchange = updatePayBtnVisibility;
-
-      setUpiType(activeTab === 'SUPPLIER' ? 'GAVE' : 'GOT');
-      openModal('upiModal');
+      sel.innerHTML = [...firm.parties.map(p => `<option value="${p.id}">${esc(p.name)} (${p.role==='SUPPLIER'?'Supplier':'Customer'})</option>`), `<option value="__NEW__">+ New ${activeTab==='SUPPLIER'?'Supplier':'Customer'}</option>`].join('');
+      sel.value = preselectId || (firm.parties[0]?.id || '__NEW__'); sel.onchange = updatePayBtnVisibility;
+      setUpiType(activeTab === 'SUPPLIER' ? 'GAVE' : 'GOT'); openModal('upiModal');
     }
-
     function parseUpiSms() {
-      const firm = getActiveFirm();
-      const sms = document.getElementById('upiSmsInput').value.trim();
-      if (!sms) return;
-      const amtMatch = sms.match(/(?:rs\.?|inr|₹)\s*([0-9,]+(?:\.[0-9]{1,2})?)/i) || sms.match(/\b([0-9,]+(?:\.[0-9]{1,2})?)\b/);
-      if (amtMatch) document.getElementById('upiAmount').value = amtMatch[1].replace(/,/g, '');
+      const firm = getActiveFirm(), sms = document.getElementById('upiSmsInput').value.trim(); if (!sms) return;
+      const amtM = sms.match(/(?:rs\.?|inr|₹)\s*([0-9,]+(?:\.[0-9]{1,2})?)/i) || sms.match(/\b([0-9,]+(?:\.[0-9]{1,2})?)\b/);
+      if (amtM) document.getElementById('upiAmount').value = amtM[1].replace(/,/g, '');
       if (/\b(credited|received|deposited|got)\b/i.test(sms)) setUpiType('GOT');
       else if (/\b(debited|paid|sent|transferred|withdrawn)\b/i.test(sms)) setUpiType('GAVE');
-      const refMatch = sms.match(/(?:utr|ref(?:\s*no\.?)?|upi\s*id|txn)\s*[:#-]?\s*([A-Za-z0-9]{6,22})/i);
-      if (refMatch) document.getElementById('upiRef').value = refMatch[1];
-
-      const lowerSms = sms.toLowerCase();
-      const matched = firm.parties.find(p => p.name.length >= 2 && lowerSms.includes(p.name.toLowerCase()));
+      const refM = sms.match(/(?:utr|ref(?:\s*no\.?)?|upi\s*id|txn)\s*[:#-]?\s*([A-Za-z0-9]{6,22})/i);
+      if (refM) document.getElementById('upiRef').value = refM[1];
+      const matched = firm.parties.find(p => p.name.length >= 2 && sms.toLowerCase().includes(p.name.toLowerCase()));
       const sel = document.getElementById('upiPartySelect');
       if (matched) sel.value = matched.id;
-      else {
-        const nameMatch = sms.match(/(?:from|to|by)\s+([A-Za-z][A-Za-z\s]{1,24}?)(?:\s+(?:via|on|ref|utr|upi|a\/c|acct)|\s*[.,]|$)/i);
-        if (nameMatch) { sel.value = '__NEW__'; document.getElementById('upiNewPartyName').value = nameMatch[1].trim(); }
-      }
-      document.getElementById('upiNote').value = refMatch ? `UPI Ref ${refMatch[1]}` : 'UPI Transaction';
+      else { const nm = sms.match(/(?:from|to|by)\s+([A-Za-z][A-Za-z\s]{1,24}?)(?:\s+(?:via|on|ref|utr|upi|a\/c|acct)|\s*[.,]|$)/i); if (nm) { sel.value = '__NEW__'; document.getElementById('upiNewPartyName').value = nm[1].trim(); } }
+      document.getElementById('upiNote').value = refM ? `UPI Ref ${refM[1]}` : 'UPI Transaction';
       updatePayBtnVisibility();
     }
-
     function launchUpiPayApp() {
-      const firm = getActiveFirm();
-      const selId = document.getElementById('upiPartySelect').value;
-      const party = firm.parties.find(p => p.id === selId);
+      const firm = getActiveFirm(), party = firm.parties.find(p => p.id === document.getElementById('upiPartySelect').value);
       const amt = Number(document.getElementById('upiAmount').value || 0);
       if (!party?.upiId) return alert('Add a UPI ID for this party first.');
       const params = new URLSearchParams({ pa: party.upiId.trim(), pn: party.name, cu: 'INR', tn: document.getElementById('upiNote').value || `${firm.name} Payment` });
@@ -650,633 +565,349 @@
       window.location.href = `upi://pay?${params.toString()}`;
     }
 
-    function switchTab(tab) { activeTab = tab; bottomNav = 'PARTIES'; selectedId = null; filterMode = 'ALL'; render(); }
-    function switchBottomNav(nav) { bottomNav = nav; selectedId = null; render(); }
+    function switchTab(t) { activeTab = t; bottomNav = 'PARTIES'; selectedId = null; filterMode = 'ALL'; render(); }
+    function switchBottomNav(n) { bottomNav = n; selectedId = null; render(); }
     function selectParty(id) { selectedId = id; monthFilter = 'ALL'; render(); }
-    function setFilter(mode) { filterMode = mode; render(); }
+    function setFilter(m) { filterMode = m; render(); }
     function toggleFilterBar() { showFilterBar = !showFilterBar; render(); }
-    function setMonthFilter(val) { monthFilter = val; render(); }
+    function setMonthFilter(v) { monthFilter = v; render(); }
+    function deleteParty(id) { if (!confirm('Delete this party?')) return; const f = getActiveFirm(); f.parties = f.parties.filter(p => p.id !== id); selectedId = null; saveState(); render(); }
+    function deleteTransaction(pid, tid) { const f = getActiveFirm(); f.parties = f.parties.map(p => p.id === pid ? { ...p, transactions: p.transactions.filter(t => t.id !== tid) } : p); saveState(); render(); }
 
-    function deleteParty(id) {
-      if (!confirm('Delete this party and all their entries?')) return;
-      const firm = getActiveFirm();
-      firm.parties = firm.parties.filter(p => p.id !== id);
-      selectedId = null;
-      saveState();
-      render();
-    }
-
-    function deleteTransaction(partyId, txId) {
-      const firm = getActiveFirm();
-      firm.parties = firm.parties.map(p => p.id === partyId ? { ...p, transactions: p.transactions.filter(t => t.id !== txId) } : p);
-      saveState();
-      render();
-    }
-
-    function sendWhatsAppReminder(partyId = selectedId, event = null) {
-      if (event) event.stopPropagation();
-      const firm = getActiveFirm();
-      const p = firm.parties.find(x => x.id === partyId);
-      if (!p) return;
-      const bal = calcBal(p.transactions);
-      if (bal <= 0) return;
-      const digits = (p.phone || '').replace(/\D/g, '');
-      const fullPhone = digits.length === 10 ? '91' + digits : digits;
-      let upiLine = '';
-      if (firm.upiId) {
-        const upiParams = new URLSearchParams({ pa: firm.upiId.trim(), pn: firm.name || 'SB KHATA', am: bal.toFixed(2), cu: 'INR', tn: `${firm.name} - ${p.name}` });
-        upiLine = `\nPay via UPI: upi://pay?${upiParams.toString()}\nUPI ID: ${firm.upiId.trim()}`;
-      }
-      const msg = `Namaste ${p.name},\nReminder from ${firm.name}: your pending balance is ₹${fmt(bal)}.${upiLine}\nThank you!`;
-      window.open(`https://wa.me/${fullPhone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+    function sendWhatsAppReminder(pid = selectedId, ev = null) {
+      if (ev) ev.stopPropagation();
+      const firm = getActiveFirm(), p = firm.parties.find(x => x.id === pid); if (!p) return;
+      const bal = calcBal(p.transactions); if (bal <= 0) return;
+      const d = (p.phone || '').replace(/\D/g, ''), fullPhone = d.length === 10 ? '91' + d : d;
+      const upiLine = firm.upiId ? `\nPay via UPI: upi://pay?${new URLSearchParams({ pa: firm.upiId.trim(), pn: firm.name, am: bal.toFixed(2), cu: 'INR', tn: `${firm.name} - ${p.name}` }).toString()}\nUPI ID: ${firm.upiId.trim()}` : '';
+      window.open(`https://wa.me/${fullPhone}?text=${encodeURIComponent(`Namaste ${p.name},\nReminder from ${firm.name}: your pending balance is ₹${fmt(bal)}.${upiLine}\nThank you!`)}`, '_blank', 'noopener');
     }
 
     async function exportReportPdf(partyOnly = null) {
-      if (!window.jspdf) return alert('PDF library is loading. Check internet connection.');
-      const { jsPDF } = window.jspdf;
-      const doc = new jsPDF();
-      const firm = getActiveFirm();
+      if (!window.jspdf) return alert('PDF library loading...');
+      const { jsPDF } = window.jspdf, doc = new jsPDF(), firm = getActiveFirm();
       const source = partyOnly ? [partyOnly] : firm.parties.filter(p => p.role === activeTab);
-      const rows = [];
-      let totalGave = 0, totalGot = 0;
-
+      const rows = []; let totalGave = 0, totalGot = 0;
       source.forEach(p => {
-        const sorted = [...p.transactions].sort((a, b) => new Date(b.date) - new Date(a.date));
-        sorted.forEach(t => {
+        [...p.transactions].sort((a, b) => new Date(b.date) - new Date(a.date)).forEach(t => {
           if (partyOnly && monthFilter !== 'ALL' && toMonthKey(t.date) !== monthFilter) return;
-          if (t.type === 'GAVE') totalGave += Number(t.amount);
-          else totalGot += Number(t.amount);
-          const detail = `${t.note || (t.type === 'GAVE' ? 'You gave' : 'You got')}${t.mode === 'UPI' ? ' [UPI]' : ''}${t.utr ? ' UTR:' + t.utr : ''}`;
-          rows.push(
-            partyOnly
-              ? [formatEntryDate(t.date), detail, t.type === 'GAVE' ? `Rs. ${fmt(t.amount)}` : '-', t.type === 'GOT' ? `Rs. ${fmt(t.amount)}` : '-']
-              : [formatEntryDate(t.date), p.name, detail, t.type === 'GAVE' ? `Rs. ${fmt(t.amount)}` : '-', t.type === 'GOT' ? `Rs. ${fmt(t.amount)}` : '-']
-          );
+          if (t.type === 'GAVE') totalGave += Number(t.amount); else totalGot += Number(t.amount);
+          const det = `${t.note || (t.type==='GAVE'?'You gave':'You got')}${t.mode==='UPI'?' [UPI]':''}${t.utr?' UTR:'+t.utr:''}`;
+          rows.push(partyOnly ? [formatEntryDate(t.date), det, t.type==='GAVE'?`Rs. ${fmt(t.amount)}`:'-', t.type==='GOT'?`Rs. ${fmt(t.amount)}`:'-'] : [formatEntryDate(t.date), p.name, det, t.type==='GAVE'?`Rs. ${fmt(t.amount)}`:'-', t.type==='GOT'?`Rs. ${fmt(t.amount)}`:'-']);
         });
       });
-
-      const net = totalGave - totalGot;
-      const netLabel = net > 0 ? `You will get: Rs. ${fmt(net)}` : net < 0 ? `You will give: Rs. ${fmt(Math.abs(net))}` : 'Settled (Rs. 0)';
-
-      doc.setFillColor(11, 78, 162);
-      doc.rect(0, 0, 210, 30, 'F');
-      doc.setTextColor(255, 255, 255);
-      doc.setFontSize(16);
-      doc.setFont(undefined, 'bold');
-      doc.text(firm.name || 'SB KHATA', 14, 12);
-      doc.setFontSize(9);
-      doc.setFont(undefined, 'normal');
-      const firmMeta = [firm.phone, firm.gstin ? 'GSTIN: ' + firm.gstin : '', firm.address].filter(Boolean).join('  |  ');
-      if (firmMeta) doc.text(firmMeta, 14, 18);
-      const subtitle = partyOnly ? `Statement: ${partyOnly.name} (${formatMonthLabel(monthFilter)})` : `${activeTab === 'CUSTOMER' ? 'Customers' : 'Suppliers'} Full Statement`;
-      doc.text(subtitle, 14, 25);
-      doc.text(`Date: ${formatEntryDate(new Date().toISOString())}`, 196, 25, { align: 'right' });
-
-      doc.setTextColor(30, 41, 59);
-      doc.setFontSize(10);
-      doc.setFont(undefined, 'bold');
-      doc.text(`Total Gave: Rs. ${fmt(totalGave)}   |   Total Got: Rs. ${fmt(totalGot)}   |   ${netLabel}`, 14, 39);
-
+      const net = totalGave - totalGot, netLabel = net > 0 ? `You will get: Rs. ${fmt(net)}` : net < 0 ? `You will give: Rs. ${fmt(Math.abs(net))}` : 'Settled (Rs. 0)';
+      doc.setFillColor(11, 78, 162); doc.rect(0, 0, 210, 30, 'F');
+      doc.setTextColor(255, 255, 255); doc.setFontSize(16); doc.setFont(undefined, 'bold'); doc.text(firm.name || 'SB KHATA', 14, 12);
+      doc.setFontSize(9); doc.setFont(undefined, 'normal');
+      const meta = [firm.phone, firm.gstin ? 'GSTIN: '+firm.gstin : '', firm.address].filter(Boolean).join(' | ');
+      if (meta) doc.text(meta, 14, 18);
+      const sub = partyOnly ? `Statement: ${partyOnly.name} (${formatMonthLabel(monthFilter)})` : `${activeTab==='CUSTOMER'?'Customers':'Suppliers'} Statement`;
+      doc.text(sub, 14, 25); doc.text(`Date: ${formatEntryDate(new Date().toISOString())}`, 196, 25, { align:'right' });
+      doc.setTextColor(30, 41, 59); doc.setFontSize(10); doc.setFont(undefined, 'bold');
+      doc.text(`Total Gave: Rs. ${fmt(totalGave)}  |  Total Got: Rs. ${fmt(totalGot)}  |  ${netLabel}`, 14, 39);
       doc.autoTable({
         startY: 45,
         head: [partyOnly ? ['Date', 'Details', 'You Gave', 'You Got'] : ['Date', 'Party', 'Details', 'You Gave', 'You Got']],
-        body: rows.length ? rows : [partyOnly ? ['-', 'No entries found', '-', '-'] : ['-', '-', 'No entries found', '-', '-']],
-        theme: 'grid',
-        headStyles: { fillColor: [11, 78, 162], textColor: 255, fontSize: 9 },
-        styles: { fontSize: 8.5, cellPadding: 3 },
-        columnStyles: partyOnly
-          ? { 2: { halign: 'right', textColor: [220, 38, 38] }, 3: { halign: 'right', textColor: [5, 150, 105] } }
-          : { 3: { halign: 'right', textColor: [220, 38, 38] }, 4: { halign: 'right', textColor: [5, 150, 105] } }
+        body: rows.length ? rows : [partyOnly ? ['-', 'No entries', '-', '-'] : ['-', '-', 'No entries', '-', '-']],
+        theme: 'grid', headStyles: { fillColor: [11, 78, 162], textColor: 255, fontSize: 9 }, styles: { fontSize: 8.5, cellPadding: 3 }
       });
-
-      const safeFirm = (firm.name || 'SB_KHATA').replace(/\s+/g, '_');
-      const fileName = partyOnly ? `${partyOnly.name.replace(/\s+/g, '_')}_${safeFirm}.pdf` : `${safeFirm}_${activeTab}_REPORT.pdf`;
-
-      if (window.AndroidBridge && window.AndroidBridge.sharePdf) {
-        const base64 = doc.output('datauristring').split(',')[1];
-        window.AndroidBridge.sharePdf(base64, fileName);
-        return;
-      }
-
+      const fileName = partyOnly ? `${partyOnly.name.replace(/\s+/g,'_')}_${firm.name.replace(/\s+/g,'_')}.pdf` : `${firm.name.replace(/\s+/g,'_')}_${activeTab}_REPORT.pdf`;
+      if (window.AndroidBridge?.sharePdf) { window.AndroidBridge.sharePdf(doc.output('datauristring').split(',')[1], fileName); return; }
       try {
-        const blob = doc.output('blob');
-        const file = new File([blob], fileName, { type: 'application/pdf' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title: `${firm.name} PDF Statement`, text: `${subtitle} — ${netLabel}` });
-          return;
-        }
-      } catch (err) {
-        if (err && err.name === 'AbortError') return;
-      }
+        const file = new File([doc.output('blob')], fileName, { type: 'application/pdf' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: `${firm.name} PDF`, text: `${sub} — ${netLabel}` }); return; }
+      } catch (err) { if (err?.name === 'AbortError') return; }
       doc.save(fileName);
     }
 
     function startVoiceEntry() {
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRecognition) return alert('Voice entry works best in Google Chrome.');
-      const rec = new SpeechRecognition();
-      rec.lang = 'en-IN';
-      rec.interimResults = false;
-      isListening = true;
-      render();
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return alert('Voice entry works best in Google Chrome.');
+      const rec = new SR(); rec.lang = 'en-IN'; rec.interimResults = false; isListening = true; render();
       rec.onresult = (e) => {
-        const text = e.results[0][0].transcript.trim();
-        const amtMatch = text.match(/\d+(?:\.\d+)?/);
-        const amt = amtMatch ? amtMatch[0] : '';
-        const isGot = /\b(got|received|paid|jama|mila|liya)\b/i.test(text);
-        const isUpi = /\b(upi|gpay|phonepe|paytm|online)\b/i.test(text);
-        const note = text.replace(/\d+(?:\.\d+)?/, '').replace(/\b(rupees|rs|inr|gave|got|received|paid|udhaar|jama|diya|mila|liya)\b/gi, '').replace(/\s+/g, ' ').trim();
-        isListening = false;
-        render();
-        openEntryModal(isGot ? 'GOT' : 'GAVE', amt, note || text, isUpi);
+        const text = e.results[0][0].transcript.trim(), amt = (text.match(/\d+(?:\.\d+)?/) || [''])[0];
+        const isGot = /\b(got|received|paid|jama|mila|liya)\b/i.test(text), isUpi = /\b(upi|gpay|phonepe|paytm|online)\b/i.test(text);
+        const note = text.replace(/\d+(?:\.\d+)?/, '').replace(/\b(rupees|rs|inr|gave|got|received|paid|udhaar|jama|diya|mila|liya)\b/gi, '').replace(/\s+/g,' ').trim();
+        isListening = false; render(); openEntryModal(isGot ? 'GOT' : 'GAVE', amt, note || text, isUpi);
       };
-      rec.onerror = () => { isListening = false; render(); };
-      rec.onend = () => { isListening = false; render(); };
-      rec.start();
+      rec.onerror = rec.onend = () => { isListening = false; render(); }; rec.start();
     }
 
-    // --- Form Submissions ---
+    // --- Form Handlers ---
     document.getElementById('loginForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const phone = document.getElementById('loginPhone').value.replace(/\D/g, '');
-      const name = document.getElementById('loginName').value.trim();
-      if (phone.length !== 10) return alert('Please enter a valid 10-digit mobile number.');
-      state.account = { phone, name };
-      saveState();
-      syncAuthOverlays();
-      render();
+      if (phone.length !== 10) return alert('Enter a valid 10-digit mobile number.');
+      state.account = { phone, name: document.getElementById('loginName').value.trim() };
+      saveState(); syncAuthOverlays(); render();
     });
-
     document.getElementById('pinSetupForm').addEventListener('submit', (e) => {
       e.preventDefault();
-      const p1 = document.getElementById('newPinInput').value.trim();
-      const p2 = document.getElementById('confirmPinInput').value.trim();
-      if (!/^\d{4}$/.test(p1)) return alert('PIN must be 4 digits.');
-      if (p1 !== p2) return alert('PINs do not match.');
-      state.security = { lockEnabled: true, pin: p1 };
-      saveState();
-      closeModal('pinSetupModal');
-      alert('4-digit App Lock enabled!');
-      render();
+      const p1 = document.getElementById('newPinInput').value.trim(), p2 = document.getElementById('confirmPinInput').value.trim();
+      if (!/^\d{4}$/.test(p1) || p1 !== p2) return alert('Enter matching 4-digit PINs.');
+      state.security = { lockEnabled: true, pin: p1 }; saveState(); closeModal('pinSetupModal'); alert('App Lock enabled!'); render();
     });
-
+    document.getElementById('forgotPinForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const code = document.getElementById('resetCodeInput').value.trim(), newPin = document.getElementById('resetNewPinInput').value.trim();
+      if (!pendingResetCode) return alert('Tap "Send 6-Digit Code on WhatsApp" first.');
+      if (Date.now() > pendingResetExpiry) return alert('Code expired. Send a new code.');
+      if (code !== pendingResetCode) return alert('Wrong verification code.');
+      if (!/^\d{4}$/.test(newPin)) return alert('New PIN must be 4 digits.');
+      state.security = { lockEnabled: true, pin: newPin }; saveState(); pendingResetCode = null; isLocked = false; enteredPin = '';
+      closeModal('forgotPinModal'); syncAuthOverlays(); alert('PIN reset successfully!');
+    });
     document.getElementById('settingsForm').addEventListener('submit', (e) => {
       e.preventDefault();
-      const name = document.getElementById('firmNameInput').value.trim();
-      if (!name) return;
-      const payload = {
-        name,
-        upiId: document.getElementById('firmUpiInput').value.trim(),
-        phone: document.getElementById('firmPhoneInput').value.trim(),
-        gstin: document.getElementById('firmGstInput').value.trim().toUpperCase(),
-        address: document.getElementById('firmAddrInput').value.trim()
-      };
-      if (editingFirmId) {
-        state.firms = state.firms.map(f => f.id === editingFirmId ? { ...f, ...payload } : f);
-      } else {
-        const created = { id: 'f_' + Date.now(), ...payload, parties: [] };
-        state.firms.push(created);
-        state.activeFirmId = created.id;
-        selectedId = null;
-      }
-      saveState();
-      closeModal('settingsModal');
-      render();
+      const name = document.getElementById('firmNameInput').value.trim(); if (!name) return;
+      const payload = { name, upiId: document.getElementById('firmUpiInput').value.trim(), phone: document.getElementById('firmPhoneInput').value.trim(), gstin: document.getElementById('firmGstInput').value.trim().toUpperCase(), address: document.getElementById('firmAddrInput').value.trim(), photo: tempFirmPhoto };
+      if (editingFirmId) state.firms = state.firms.map(f => f.id === editingFirmId ? { ...f, ...payload } : f);
+      else { const created = { id: 'f_' + Date.now(), ...payload, parties: [] }; state.firms.push(created); state.activeFirmId = created.id; selectedId = null; }
+      saveState(); closeModal('settingsModal'); render();
     });
-
     document.getElementById('partyForm').addEventListener('submit', (e) => {
       e.preventDefault();
-      const firm = getActiveFirm();
-      const name = document.getElementById('partyName').value.trim();
-      const phone = document.getElementById('partyPhone').value.trim();
-      const upiId = document.getElementById('partyUpi').value.trim();
-      if (!name) return;
-      const created = { id: 'p_' + Date.now(), role: formRole, name, phone, upiId, transactions: [] };
-      firm.parties.unshift(created);
-      activeTab = formRole;
-      saveState();
-      closeModal('partyModal');
-      selectedId = created.id;
-      render();
+      const name = document.getElementById('partyName').value.trim(); if (!name) return;
+      const created = { id: 'p_' + Date.now(), role: formRole, name, phone: document.getElementById('partyPhone').value.trim(), upiId: document.getElementById('partyUpi').value.trim(), transactions: [] };
+      getActiveFirm().parties.unshift(created); activeTab = formRole; saveState(); closeModal('partyModal'); selectedId = created.id; render();
     });
-
     document.getElementById('entryForm').addEventListener('submit', (e) => {
       e.preventDefault();
-      const firm = getActiveFirm();
-      const amount = Number(document.getElementById('entryAmount').value);
-      const dateStr = document.getElementById('entryDate').value;
-      const note = document.getElementById('entryNote').value.trim();
+      const amt = Number(document.getElementById('entryAmount').value); if (!amt || amt <= 0 || !selectedId) return;
       const isUpi = document.getElementById('entryIsUpi').checked;
-      const utr = document.getElementById('entryUtr').value.trim();
-      if (!amount || amount <= 0 || !selectedId) return;
-      const tx = { id: 't_' + Date.now(), type: currentEntryType, amount, note, mode: isUpi ? 'UPI' : 'CASH', utr: isUpi ? utr : '', date: ymdToIso(dateStr) };
-      firm.parties = firm.parties.map(p => p.id === selectedId ? { ...p, transactions: [tx, ...p.transactions] } : p);
-      saveState();
-      closeModal('entryModal');
-      render();
+      const tx = { id: 't_' + Date.now(), type: currentEntryType, amount: amt, note: document.getElementById('entryNote').value.trim(), mode: isUpi ? 'UPI' : 'CASH', utr: isUpi ? document.getElementById('entryUtr').value.trim() : '', date: ymdToIso(document.getElementById('entryDate').value) };
+      const f = getActiveFirm(); f.parties = f.parties.map(p => p.id === selectedId ? { ...p, transactions: [tx, ...p.transactions] } : p);
+      saveState(); closeModal('entryModal'); render();
     });
-
     document.getElementById('upiForm').addEventListener('submit', (e) => {
       e.preventDefault();
-      const firm = getActiveFirm();
-      const amount = Number(document.getElementById('upiAmount').value);
-      const dateStr = document.getElementById('upiDate').value;
-      const utr = document.getElementById('upiRef').value.trim();
-      const note = document.getElementById('upiNote').value.trim() || 'UPI Transaction';
-      let targetId = document.getElementById('upiPartySelect').value;
-      if (!amount || amount <= 0) return;
-      if (targetId === '__NEW__') {
-        const newName = document.getElementById('upiNewPartyName').value.trim();
-        if (!newName) return alert('Please enter a party name.');
-        const created = { id: 'p_' + Date.now(), role: activeTab, name: newName, phone: '', upiId: '', transactions: [] };
-        firm.parties.unshift(created);
-        targetId = created.id;
+      const firm = getActiveFirm(), amt = Number(document.getElementById('upiAmount').value); if (!amt || amt <= 0) return;
+      let tid = document.getElementById('upiPartySelect').value;
+      if (tid === '__NEW__') {
+        const nm = document.getElementById('upiNewPartyName').value.trim(); if (!nm) return alert('Enter a party name.');
+        const c = { id: 'p_' + Date.now(), role: activeTab, name: nm, phone: '', upiId: '', transactions: [] }; firm.parties.unshift(c); tid = c.id;
       }
-      const tx = { id: 't_' + Date.now(), type: upiEntryType, amount, note, mode: 'UPI', utr, date: ymdToIso(dateStr) };
-      firm.parties = firm.parties.map(p => p.id === targetId ? { ...p, transactions: [tx, ...p.transactions] } : p);
-      saveState();
-      closeModal('upiModal');
-      render();
+      const tx = { id: 't_' + Date.now(), type: upiEntryType, amount: amt, note: document.getElementById('upiNote').value.trim() || 'UPI Payment', mode: 'UPI', utr: document.getElementById('upiRef').value.trim(), date: ymdToIso(document.getElementById('upiDate').value) };
+      firm.parties = firm.parties.map(p => p.id === tid ? { ...p, transactions: [tx, ...p.transactions] } : p);
+      saveState(); closeModal('upiModal'); render();
     });
 
-    // --- Main Render ---
+    // --- Render ---
     function render() {
-      const app = document.getElementById('app');
-      const firm = getActiveFirm();
-      const activeParty = firm.parties.find(p => p.id === selectedId);
+      const app = document.getElementById('app'), firm = getActiveFirm(), activeParty = firm.parties.find(p => p.id === selectedId);
 
-      // 1. Party Detail View
       if (activeParty) {
         const sortedTxs = [...activeParty.transactions].sort((a, b) => new Date(b.date) - new Date(a.date));
         const months = [...new Set(sortedTxs.map(t => toMonthKey(t.date)))];
         const visibleTxs = monthFilter === 'ALL' ? sortedTxs : sortedTxs.filter(t => toMonthKey(t.date) === monthFilter);
         const bal = calcBal(visibleTxs);
-        const balColor = bal > 0 ? 'text-emerald-600' : bal < 0 ? 'text-rose-600' : 'text-slate-500';
-        const balLabel = bal > 0 ? 'You will get' : bal < 0 ? 'You will give' : 'Settled';
-
         app.innerHTML = `
           <header class="sticky top-0 z-10 flex items-center justify-between bg-[#0b4ea2] px-4 py-3 text-white">
             <div class="flex items-center gap-3">
               <button onclick="selectParty(null)" class="rounded-lg bg-white/15 px-2.5 py-1 text-sm font-bold">←</button>
-              <div>
-                <h1 class="font-bold leading-tight">${esc(activeParty.name)}</h1>
-                <p class="text-[11px] text-blue-100">${esc(firm.name)} • ${activeParty.role === 'SUPPLIER' ? 'Supplier' : 'Customer'}</p>
-              </div>
+              <div><h1 class="font-bold leading-tight">${esc(activeParty.name)}</h1><p class="text-[11px] text-blue-100">${esc(firm.name)} • ${activeParty.role==='SUPPLIER'?'Supplier':'Customer'}</p></div>
             </div>
             <div class="flex gap-1.5">
               <button onclick="exportReportPdf(getActiveFirm().parties.find(x=>x.id==='${activeParty.id}'))" class="rounded-lg bg-white/15 px-2.5 py-1.5 text-xs font-semibold">📄 PDF</button>
               <button onclick="deleteParty('${activeParty.id}')" class="rounded-lg bg-rose-600 px-2.5 py-1.5 text-xs font-semibold">Del</button>
             </div>
           </header>
-
           <main class="flex-1 p-4 pb-28">
             <div class="mb-3 flex items-center justify-between rounded-2xl bg-white p-4 shadow-sm">
-              <div>
-                <p class="text-xs text-slate-500">${balLabel} (${formatMonthLabel(monthFilter)})</p>
-                <p class="text-2xl font-bold ${balColor}">₹${fmt(Math.abs(bal))}</p>
-              </div>
+              <div><p class="text-xs text-slate-500">${bal>0?'You will get':bal<0?'You will give':'Settled'} (${formatMonthLabel(monthFilter)})</p><p class="text-2xl font-bold ${bal>0?'text-emerald-600':bal<0?'text-rose-600':'text-slate-500'}">₹${fmt(Math.abs(bal))}</p></div>
               <div class="flex gap-2">
                 ${bal > 0 ? `<button onclick="sendWhatsAppReminder('${activeParty.id}')" class="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white">WhatsApp</button>` : ''}
                 <button onclick="exportReportPdf(getActiveFirm().parties.find(x=>x.id==='${activeParty.id}'))" class="rounded-xl bg-blue-700 px-3 py-2 text-xs font-semibold text-white">Share PDF</button>
               </div>
             </div>
-
-            <div class="mb-3 flex items-center justify-between gap-2">
-              <span class="text-xs font-semibold text-slate-500">Filter by Month:</span>
-              <select onchange="setMonthFilter(this.value)" class="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700">
-                <option value="ALL" ${monthFilter === 'ALL' ? 'selected' : ''}>All Months (${sortedTxs.length})</option>
-                ${months.map(m => `<option value="${m}" ${monthFilter === m ? 'selected' : ''}>${formatMonthLabel(m)}</option>`).join('')}
+            <div class="mb-3 flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-500">Filter Month:</span>
+              <select onchange="setMonthFilter(this.value)" class="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold">
+                <option value="ALL" ${monthFilter==='ALL'?'selected':''}>All Months (${sortedTxs.length})</option>
+                ${months.map(m => `<option value="${m}" ${monthFilter===m?'selected':''}>${formatMonthLabel(m)}</option>`).join('')}
               </select>
             </div>
-
-            ${visibleTxs.length === 0 ? `
-              <p class="py-10 text-center text-sm text-slate-400">No entries yet. Tap "+ YOU GAVE" or "+ YOU GOT" below.</p>
-            ` : `
-              <div class="space-y-2">
-                ${visibleTxs.map(t => `
-                  <div class="flex items-center justify-between rounded-2xl bg-white p-3.5 shadow-xs">
-                    <div>
-                      <div class="flex items-center gap-1.5">
-                        <p class="text-sm font-semibold text-slate-800">${esc(t.note || (t.type === 'GAVE' ? 'You gave' : 'You got'))}</p>
-                        ${t.mode === 'UPI' ? `<span class="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-blue-700">UPI</span>` : ''}
-                      </div>
-                      <p class="text-[11px] font-medium text-slate-500">📅 ${formatEntryDate(t.date)}${t.utr ? ' • UTR: ' + esc(t.utr) : ''}</p>
-                    </div>
-                    <div class="flex items-center gap-3">
-                      <span class="font-bold ${t.type === 'GAVE' ? 'text-rose-600' : 'text-emerald-600'}">${t.type === 'GAVE' ? '-' : '+'}₹${fmt(t.amount)}</span>
-                      <button onclick="deleteTransaction('${activeParty.id}','${t.id}')" class="text-xs text-slate-300 hover:text-rose-500">✕</button>
-                    </div>
-                  </div>
-                `).join('')}
-              </div>
-            `}
+            ${!visibleTxs.length ? `<p class="py-10 text-center text-sm text-slate-400">No entries yet.</p>` : `<div class="space-y-2">${visibleTxs.map(t => `
+              <div class="flex items-center justify-between rounded-2xl bg-white p-3.5 shadow-xs">
+                <div>
+                  <p class="text-sm font-semibold text-slate-800">${esc(t.note||(t.type==='GAVE'?'You gave':'You got'))} ${t.mode==='UPI'?'<span class="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-blue-700">UPI</span>':''}</p>
+                  <p class="text-[11px] text-slate-500">📅 ${formatEntryDate(t.date)}${t.utr?' • UTR: '+esc(t.utr):''}</p>
+                </div>
+                <div class="flex items-center gap-3">
+                  <span class="font-bold ${t.type==='GAVE'?'text-rose-600':'text-emerald-600'}">${t.type==='GAVE'?'-':'+'}₹${fmt(t.amount)}</span>
+                  <button onclick="deleteTransaction('${activeParty.id}','${t.id}')" class="text-xs text-slate-300 hover:text-rose-500">✕</button>
+                </div>
+              </div>`).join('')}</div>`}
           </main>
-
           <div class="fixed right-0 bottom-0 left-0 mx-auto flex max-w-md items-center gap-2 border-t border-slate-200 bg-white p-3">
             <button onclick="openEntryModal('GAVE')" class="flex-1 rounded-xl bg-rose-600 py-3 text-xs font-bold text-white">+ YOU GAVE</button>
-            <button onclick="startVoiceEntry()" class="rounded-xl px-3 py-3 text-sm font-bold text-white ${isListening ? 'animate-pulse bg-amber-500' : 'bg-[#0b4ea2]'}">${isListening ? '...' : '🎤'}</button>
+            <button onclick="startVoiceEntry()" class="rounded-xl px-3 py-3 text-sm font-bold text-white ${isListening?'animate-pulse bg-amber-500':'bg-[#0b4ea2]'}">${isListening?'...':'🎤'}</button>
             <button onclick="openUpiModal('${activeParty.id}')" class="rounded-xl bg-teal-700 px-3 py-3 text-xs font-bold text-white">UPI</button>
             <button onclick="openEntryModal('GOT')" class="flex-1 rounded-xl bg-emerald-600 py-3 text-xs font-bold text-white">+ YOU GOT</button>
-          </div>
-        `;
+          </div>`;
         return;
       }
 
-      // 2. MORE Tab (Backup, App Lock, Phone Account, Firms, UPI)
       if (bottomNav === 'MORE') {
         app.innerHTML = `
-          <header class="sticky top-0 z-10 flex items-center justify-between bg-[#0b4ea2] px-4 py-3.5 text-white">
-            <button onclick="openFirmsModal()" class="flex items-center gap-2.5 text-left">
-              ${SB_LOGO_SVG}
-              <span class="text-base font-bold">${esc(firm.name)} ▾</span>
-            </button>
-            <span class="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">+91 ${esc(state.account.phone || '')}</span>
+          <header class="sticky top-0 z-10 flex items-center justify-between bg-[#0b4ea2] px-4 py-3 text-white">
+            <button onclick="openFirmsModal()" class="flex items-center gap-2.5 text-left">${renderFirmLogo(firm)}<span class="text-base font-bold">${esc(firm.name)} ▾</span></button>
+            <span class="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">+91 ${esc(state.account.phone)}</span>
           </header>
-
           <main class="flex-1 space-y-3 p-4 pb-24">
-            <!-- Account Card -->
+            <div class="flex items-center justify-between rounded-2xl bg-white p-4 shadow-xs">
+              <div><p class="text-xs text-slate-500">Mobile Account</p><p class="font-bold text-slate-800">${esc(state.account.name||'SB KHATA User')} • +91 ${esc(state.account.phone)}</p></div>
+              <button onclick="logoutPhone()" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold">Switch</button>
+            </div>
+
+            <!-- Google Drive Cloud Backup -->
             <div class="rounded-2xl bg-white p-4 shadow-xs">
-              <div class="flex items-center justify-between">
-                <div>
-                  <p class="text-xs text-slate-500">Logged-in Account</p>
-                  <p class="font-bold text-slate-800">${esc(state.account.name || 'SB KHATA User')} • +91 ${esc(state.account.phone)}</p>
-                </div>
-                <button onclick="logoutPhone()" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600">Switch</button>
+              <h3 class="mb-1 text-sm font-bold text-slate-800">🟢 Google Account (Drive) Backup</h3>
+              <p class="mb-2.5 text-xs text-slate-500">${state.lastGoogleBackup ? 'Last Google backup: ' + formatEntryDate(state.lastGoogleBackup) : 'Sign in with Google to sync backup to your Google Drive.'}</p>
+              <div class="mb-2.5 flex gap-1.5">
+                <input id="googleClientIdInput" type="text" value="${esc(state.googleClientId||'')}" placeholder="Google OAuth Client ID (optional)" class="flex-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs" />
+                <button onclick="saveGoogleClientId()" class="rounded-xl bg-slate-800 px-3 py-1.5 text-xs font-bold text-white">Save</button>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button onclick="backupToGoogleDrive()" class="rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white">☁️ Backup to Google</button>
+                <button onclick="restoreFromGoogleDrive()" class="rounded-xl border border-emerald-200 bg-emerald-50 py-2.5 text-xs font-bold text-emerald-700">⬇ Restore Google</button>
               </div>
             </div>
 
-            <!-- Backup & Restore -->
+            <!-- Local / Share Backup -->
             <div class="rounded-2xl bg-white p-4 shadow-xs">
-              <h3 class="mb-1 text-sm font-bold text-slate-800">☁️ Backup &amp; Restore</h3>
-              <p class="mb-3 text-xs text-slate-500">${state.lastBackup ? 'Last backup: ' + formatEntryDate(state.lastBackup) : 'No backup downloaded yet. Save a backup to WhatsApp or Drive.'}</p>
+              <h3 class="mb-1 text-sm font-bold text-slate-800">💾 Quick File Backup (Save to Drive / WhatsApp)</h3>
+              <p class="mb-2.5 text-xs text-slate-500">${state.lastBackup ? 'Last file backup: ' + formatEntryDate(state.lastBackup) : 'Works instantly without any Client ID.'}</p>
               <div class="grid grid-cols-2 gap-2">
-                <button onclick="downloadBackup()" class="rounded-xl bg-[#0b4ea2] py-2.5 text-xs font-bold text-white">⬇ Backup Now</button>
+                <button onclick="downloadBackup()" class="rounded-xl bg-[#0b4ea2] py-2.5 text-xs font-bold text-white">⬇ Backup File</button>
                 <button onclick="triggerRestore()" class="rounded-xl border border-blue-200 bg-blue-50 py-2.5 text-xs font-bold text-blue-700">⬆ Restore File</button>
               </div>
             </div>
 
             <!-- App Lock -->
-            <div class="rounded-2xl bg-white p-4 shadow-xs">
-              <div class="flex items-center justify-between">
-                <div>
-                  <h3 class="text-sm font-bold text-slate-800">🔒 4-Digit App Lock</h3>
-                  <p class="text-xs text-slate-500">${state.security.lockEnabled ? 'Enabled (PIN protected)' : 'Off — tap to protect your khata'}</p>
-                </div>
-                ${state.security.lockEnabled ? `
-                  <div class="flex gap-1.5">
-                    <button onclick="lockNow()" class="rounded-lg bg-blue-700 px-2.5 py-1.5 text-xs font-bold text-white">Lock</button>
-                    <button onclick="disableAppLock()" class="rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-600">Off</button>
-                  </div>
-                ` : `
-                  <button onclick="openPinSetup()" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white">Turn ON</button>
-                `}
-              </div>
+            <div class="flex items-center justify-between rounded-2xl bg-white p-4 shadow-xs">
+              <div><h3 class="text-sm font-bold text-slate-800">🔒 4-Digit App Lock</h3><p class="text-xs text-slate-500">${state.security.lockEnabled ? 'Enabled (PIN + WhatsApp Forgot PIN)' : 'Off'}</p></div>
+              ${state.security.lockEnabled ? `<div class="flex gap-1.5"><button onclick="lockNow()" class="rounded-lg bg-blue-700 px-2.5 py-1.5 text-xs font-bold text-white">Lock</button><button onclick="disableAppLock()" class="rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-600">Off</button></div>` : `<button onclick="openPinSetup()" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white">Turn ON</button>`}
             </div>
 
-            <!-- Business Profiles & UPI -->
             <div class="divide-y divide-slate-100 rounded-2xl bg-white shadow-xs">
-              <button onclick="openFirmsModal()" class="flex w-full items-center justify-between p-4 text-left text-sm font-semibold">
-                <span>🏢 Manage Business Firms (${state.firms.length})</span><span class="text-slate-400">›</span>
-              </button>
-              <button onclick="openFirmEditor('${firm.id}')" class="flex w-full items-center justify-between p-4 text-left text-sm font-semibold">
-                <span>⚙️ Edit Current Firm Profile &amp; UPI ID</span><span class="text-slate-400">›</span>
-              </button>
-              <button onclick="switchBottomNav('UPI')" class="flex w-full items-center justify-between p-4 text-left text-sm font-semibold">
-                <span>⚡ Direct UPI Ledger &amp; SMS Auto-Log</span><span class="text-slate-400">›</span>
-              </button>
-              <button onclick="exportReportPdf()" class="flex w-full items-center justify-between p-4 text-left text-sm font-semibold">
-                <span>📄 Export Full PDF Statement</span><span class="text-slate-400">›</span>
-              </button>
+              <button onclick="openFirmsModal()" class="flex w-full justify-between p-4 text-sm font-semibold"><span>🏢 Manage Business Firms (${state.firms.length})</span><span class="text-slate-400">›</span></button>
+              <button onclick="openFirmEditor('${firm.id}')" class="flex w-full justify-between p-4 text-sm font-semibold"><span>📷 Firm Photo, Profile &amp; UPI ID</span><span class="text-slate-400">›</span></button>
+              <button onclick="switchBottomNav('UPI')" class="flex w-full justify-between p-4 text-sm font-semibold"><span>⚡ UPI Ledger &amp; SMS Auto-Log</span><span class="text-slate-400">›</span></button>
+              <button onclick="exportReportPdf()" class="flex w-full justify-between p-4 text-sm font-semibold"><span>📄 Export Full PDF Statement</span><span class="text-slate-400">›</span></button>
             </div>
-          </main>
-
-          ${renderBottomNav()}
-        `;
+          </main>${renderBottomNav()}`;
         return;
       }
 
-      // 3. UPI Ledger View
       if (bottomNav === 'UPI') {
         const upiEntries = [];
         firm.parties.forEach(p => p.transactions.forEach(t => { if (t.mode === 'UPI') upiEntries.push({ ...t, partyId: p.id, partyName: p.name }); }));
         upiEntries.sort((a, b) => new Date(b.date) - new Date(a.date));
-        const totalUpiIn = upiEntries.filter(t => t.type === 'GOT').reduce((s, t) => s + Number(t.amount), 0);
-        const totalUpiOut = upiEntries.filter(t => t.type === 'GAVE').reduce((s, t) => s + Number(t.amount), 0);
-
+        const inAmt = upiEntries.filter(t => t.type === 'GOT').reduce((s, t) => s + Number(t.amount), 0);
+        const outAmt = upiEntries.filter(t => t.type === 'GAVE').reduce((s, t) => s + Number(t.amount), 0);
         app.innerHTML = `
           <header class="sticky top-0 z-10 flex items-center justify-between bg-[#0b4ea2] px-4 py-3 text-white">
-            <div class="flex items-center gap-2.5">
-              <button onclick="switchBottomNav('PARTIES')" class="rounded-lg bg-white/15 px-2.5 py-1 text-sm font-bold">←</button>
-              <div>
-                <h1 class="text-base font-bold">UPI Ledger</h1>
-                <p class="text-[11px] text-blue-100">${esc(firm.name)}</p>
-              </div>
-            </div>
+            <div class="flex items-center gap-2.5"><button onclick="switchBottomNav('PARTIES')" class="rounded-lg bg-white/15 px-2.5 py-1 text-sm font-bold">←</button><div><h1 class="text-base font-bold">UPI Book</h1><p class="text-[11px] text-blue-100">${esc(firm.name)}</p></div></div>
             <button onclick="openUpiModal()" class="rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold">+ Record UPI</button>
           </header>
-
           <main class="flex-1 p-4 pb-24">
             <div class="mb-4 grid grid-cols-2 divide-x divide-slate-200 rounded-2xl bg-white p-4 shadow-sm">
-              <div class="pr-3"><p class="text-xs text-slate-500">UPI Received</p><p class="mt-1 text-xl font-bold text-emerald-600">₹${fmt(totalUpiIn)}</p></div>
-              <div class="pl-4"><p class="text-xs text-slate-500">UPI Paid</p><p class="mt-1 text-xl font-bold text-rose-600">₹${fmt(totalUpiOut)}</p></div>
+              <div class="pr-3"><p class="text-xs text-slate-500">UPI Received</p><p class="mt-1 text-xl font-bold text-emerald-600">₹${fmt(inAmt)}</p></div>
+              <div class="pl-4"><p class="text-xs text-slate-500">UPI Paid</p><p class="mt-1 text-xl font-bold text-rose-600">₹${fmt(outAmt)}</p></div>
             </div>
             <button onclick="openUpiModal()" class="mb-4 w-full rounded-2xl bg-[#0d7477] py-3 text-sm font-bold text-white">⚡ Paste UPI SMS / Record UPI</button>
-            ${upiEntries.length === 0 ? `<p class="py-10 text-center text-sm text-slate-400">No UPI transactions yet.</p>` : `
-              <div class="space-y-2">
-                ${upiEntries.map(t => `
-                  <div onclick="selectParty('${t.partyId}')" class="flex cursor-pointer items-center justify-between rounded-2xl bg-white p-3.5 shadow-xs">
-                    <div>
-                      <p class="text-sm font-bold text-slate-800">${esc(t.partyName)} <span class="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] text-blue-700">UPI</span></p>
-                      <p class="text-[11px] text-slate-500">${esc(t.note)}${t.utr ? ' • UTR: ' + esc(t.utr) : ''}</p>
-                      <p class="text-[10px] text-slate-400">📅 ${formatEntryDate(t.date)}</p>
-                    </div>
-                    <p class="font-bold ${t.type === 'GOT' ? 'text-emerald-600' : 'text-rose-600'}">${t.type === 'GOT' ? '+' : '-'}₹${fmt(t.amount)}</p>
-                  </div>
-                `).join('')}
-              </div>
-            `}
-          </main>
-
-          ${renderBottomNav()}
-        `;
+            ${!upiEntries.length ? `<p class="py-10 text-center text-sm text-slate-400">No UPI transactions yet.</p>` : `<div class="space-y-2">${upiEntries.map(t => `
+              <div onclick="selectParty('${t.partyId}')" class="flex cursor-pointer items-center justify-between rounded-2xl bg-white p-3.5 shadow-xs">
+                <div><p class="text-sm font-bold text-slate-800">${esc(t.partyName)} <span class="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] text-blue-700">UPI</span></p><p class="text-[11px] text-slate-500">${esc(t.note)}${t.utr?' • UTR:'+esc(t.utr):''}</p><p class="text-[10px] text-slate-400">📅 ${formatEntryDate(t.date)}</p></div>
+                <p class="font-bold ${t.type==='GOT'?'text-emerald-600':'text-rose-600'}">${t.type==='GOT'?'+':'-'}₹${fmt(t.amount)}</p>
+              </div>`).join('')}</div>`}
+          </main>${renderBottomNav()}`;
         return;
       }
 
-      // 4. Main Parties Home View (Khatabook layout matching screenshot)
       const tabParties = firm.parties.filter(p => p.role === activeTab);
       let willGet = 0, willGive = 0;
-      tabParties.forEach(p => {
-        const b = calcBal(p.transactions);
-        if (b > 0) willGet += b;
-        else willGive += Math.abs(b);
-      });
-
+      tabParties.forEach(p => { const b = calcBal(p.transactions); if (b > 0) willGet += b; else willGive += Math.abs(b); });
       const list = tabParties.filter(p => {
-        const matchesText = p.name.toLowerCase().includes(searchQuery.toLowerCase()) || (p.phone || '').includes(searchQuery);
+        const m = p.name.toLowerCase().includes(searchQuery.toLowerCase()) || (p.phone || '').includes(searchQuery);
         const b = calcBal(p.transactions);
-        if (filterMode === 'GET') return matchesText && b > 0;
-        if (filterMode === 'GIVE') return matchesText && b < 0;
-        return matchesText;
+        return filterMode === 'GET' ? m && b > 0 : filterMode === 'GIVE' ? m && b < 0 : m;
       });
 
       app.innerHTML = `
-        <!-- Blue Top Bar with Business Switcher -->
         <header class="sticky top-0 z-10 bg-[#0b4ea2] text-white">
           <div class="flex items-center justify-between px-4 py-3">
-            <button onclick="openFirmsModal()" class="flex items-center gap-2.5 text-left">
-              ${SB_LOGO_SVG}
-              <span class="text-base font-bold tracking-tight">${esc(firm.name)} ▾</span>
-            </button>
+            <button onclick="openFirmsModal()" class="flex items-center gap-2.5 text-left">${renderFirmLogo(firm)}<span class="text-base font-bold tracking-tight">${esc(firm.name)} ▾</span></button>
             <button onclick="openUpiModal()" class="rounded-full bg-white/15 px-3 py-1 text-xs font-bold">+ UPI</button>
           </div>
-
-          <!-- White Tabs & Summary Container -->
           <div class="bg-white text-slate-800">
             <div class="flex border-b border-slate-100 px-4 text-xs font-bold tracking-wider">
-              <button onclick="switchTab('CUSTOMER')" class="mr-6 border-b-[3px] py-2.5 ${activeTab === 'CUSTOMER' ? 'border-amber-500 text-[#0b4ea2]' : 'border-transparent text-slate-400'}">
-                CUSTOMERS
-              </button>
-              <button onclick="switchTab('SUPPLIER')" class="border-b-[3px] py-2.5 ${activeTab === 'SUPPLIER' ? 'border-amber-500 text-[#0b4ea2]' : 'border-transparent text-slate-400'}">
-                SUPPLIERS
-              </button>
+              <button onclick="switchTab('CUSTOMER')" class="mr-6 border-b-[3px] py-2.5 ${activeTab==='CUSTOMER'?'border-amber-500 text-[#0b4ea2]':'border-transparent text-slate-400'}">CUSTOMERS</button>
+              <button onclick="switchTab('SUPPLIER')" class="border-b-[3px] py-2.5 ${activeTab==='SUPPLIER'?'border-amber-500 text-[#0b4ea2]':'border-transparent text-slate-400'}">SUPPLIERS</button>
             </div>
-
-            <!-- Summary Card -->
             <div class="px-3 py-2.5">
-              <div class="grid grid-cols-3 items-center divide-x divide-slate-200 rounded-xl border border-slate-200 bg-white py-2.5 text-center shadow-2xs">
-                <div>
-                  <p class="text-[11px] text-slate-500">You will get</p>
-                  <p class="mt-0.5 text-sm font-extrabold text-emerald-600">₹${fmt(willGet)}</p>
-                </div>
-                <div>
-                  <p class="text-[11px] text-slate-500">You will give</p>
-                  <p class="mt-0.5 text-sm font-extrabold text-rose-600">₹${fmt(willGive)}</p>
-                </div>
-                <div>
-                  <button onclick="exportReportPdf()" class="text-[11px] font-bold text-[#0b4ea2]">📄 VIEW REPORTS</button>
-                </div>
+              <div class="grid grid-cols-3 items-center divide-x divide-slate-200 rounded-xl border border-slate-200 bg-white py-2.5 text-center">
+                <div><p class="text-[11px] text-slate-500">You will get</p><p class="mt-0.5 text-sm font-extrabold text-emerald-600">₹${fmt(willGet)}</p></div>
+                <div><p class="text-[11px] text-slate-500">You will give</p><p class="mt-0.5 text-sm font-extrabold text-rose-600">₹${fmt(willGive)}</p></div>
+                <div><button onclick="exportReportPdf()" class="text-[11px] font-bold text-[#0b4ea2]">📄 VIEW REPORTS</button></div>
               </div>
             </div>
-
-            <!-- Search Bar + Filter + UPI/Cashbook Button (matching screenshot) -->
             <div class="flex items-center gap-2 border-b border-slate-100 px-3 pb-2.5">
               <div class="flex flex-1 items-center rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5">
                 <span class="mr-1.5 text-xs text-blue-600">🔍</span>
-                <input id="searchBox" type="text" value="${esc(searchQuery)}" placeholder="Search by name or number"
-                  class="w-full bg-transparent text-xs focus:outline-none" />
-                <button onclick="toggleFilterBar()" class="ml-1 text-[11px] font-bold ${filterMode !== 'ALL' ? 'text-blue-700' : 'text-slate-500'}">Filter</button>
+                <input id="searchBox" type="text" value="${esc(searchQuery)}" placeholder="Search by name or number" class="w-full bg-transparent text-xs focus:outline-none" />
+                <button onclick="toggleFilterBar()" class="ml-1 text-[11px] font-bold ${filterMode!=='ALL'?'text-blue-700':'text-slate-500'}">Filter</button>
               </div>
               <button onclick="switchBottomNav('UPI')" class="rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-[11px] font-bold text-slate-700">⚡ UPI Book</button>
             </div>
-
-            ${showFilterBar ? `
-              <div class="flex gap-1.5 border-b border-slate-100 bg-slate-50 px-3 py-2 text-[11px] font-semibold">
-                ${['ALL','GET','GIVE'].map(m => `
-                  <button onclick="setFilter('${m}')" class="rounded-full px-3 py-1 ${filterMode === m ? 'bg-[#0b4ea2] text-white' : 'bg-white text-slate-600 border border-slate-200'}">
-                    ${m === 'ALL' ? 'All' : m === 'GET' ? 'You will get' : 'You will give'}
-                  </button>
-                `).join('')}
-              </div>
-            ` : ''}
+            ${showFilterBar ? `<div class="flex gap-1.5 border-b border-slate-100 bg-slate-50 px-3 py-2 text-[11px] font-semibold">${['ALL','GET','GIVE'].map(m => `<button onclick="setFilter('${m}')" class="rounded-full px-3 py-1 ${filterMode===m?'bg-[#0b4ea2] text-white':'bg-white text-slate-600 border border-slate-200'}">${m==='ALL'?'All':m==='GET'?'You will get':'You will give'}</button>`).join('')}</div>` : ''}
           </div>
         </header>
-
-        <!-- Party List -->
         <main class="flex-1 bg-white pb-32">
-          ${list.length === 0 ? `
-            <div class="p-10 text-center">
-              <p class="font-semibold text-slate-700">No ${activeTab === 'CUSTOMER' ? 'customers' : 'suppliers'} found</p>
-              <p class="mt-1 text-xs text-slate-500">Tap "+ ADD ${activeTab}" below or pick from Phone Contacts.</p>
-            </div>
-          ` : `
-            <div class="divide-y divide-slate-100">
-              ${list.map(p => {
-                const sorted = [...p.transactions].sort((a, b) => new Date(b.date) - new Date(a.date));
-                const b = calcBal(sorted);
-                const lastDate = sorted[0]?.date;
-                const amtColor = b > 0 ? 'text-emerald-600' : b < 0 ? 'text-rose-600' : 'text-slate-500';
-                const rowBg = b > 0 ? 'bg-emerald-50/50' : b < 0 ? 'bg-rose-50/50' : '';
-                return `
-                  <div onclick="selectParty('${p.id}')" class="flex cursor-pointer items-center justify-between pl-4 hover:bg-slate-50">
-                    <div class="flex items-center gap-3 py-3">
-                      <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${getAvatarColor(p.name)}">
-                        ${esc(getInitials(p.name))}
-                      </div>
-                      <div>
-                        <p class="text-sm font-bold text-slate-800">${esc(p.name)}</p>
-                        <p class="text-[11px] text-slate-400">${timeAgo(lastDate)}</p>
-                      </div>
-                    </div>
-                    <div class="flex min-w-[104px] flex-col items-end justify-center self-stretch px-3.5 py-2.5 ${rowBg}">
-                      <p class="text-sm font-extrabold ${amtColor}">₹${fmt(Math.abs(b))}</p>
-                      ${b > 0 ? `<button onclick="sendWhatsAppReminder('${p.id}', event)" class="mt-0.5 text-[11px] font-bold text-[#0b4ea2]">Remind ›</button>` : ''}
-                    </div>
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          `}
+          ${!list.length ? `<div class="p-10 text-center"><p class="font-semibold text-slate-700">No ${activeTab==='CUSTOMER'?'customers':'suppliers'} found</p><p class="mt-1 text-xs text-slate-500">Tap "+ ADD ${activeTab}" below or pick from Contacts.</p></div>` : `<div class="divide-y divide-slate-100">${list.map(p => {
+            const sorted = [...p.transactions].sort((a,b) => new Date(b.date)-new Date(a.date)), b = calcBal(sorted);
+            return `<div onclick="selectParty('${p.id}')" class="flex cursor-pointer items-center justify-between pl-4 hover:bg-slate-50">
+              <div class="flex items-center gap-3 py-3">
+                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${getAvatarColor(p.name)}">${esc(getInitials(p.name))}</div>
+                <div><p class="text-sm font-bold text-slate-800">${esc(p.name)}</p><p class="text-[11px] text-slate-400">${timeAgo(sorted[0]?.date)}</p></div>
+              </div>
+              <div class="flex min-w-[104px] flex-col items-end justify-center self-stretch px-3.5 py-2.5 ${b>0?'bg-emerald-50/50':b<0?'bg-rose-50/50':''}">
+                <p class="text-sm font-extrabold ${b>0?'text-emerald-600':b<0?'text-rose-600':'text-slate-500'}">₹${fmt(Math.abs(b))}</p>
+                ${b > 0 ? `<button onclick="sendWhatsAppReminder('${p.id}', event)" class="mt-0.5 text-[11px] font-bold text-[#0b4ea2]">Remind ›</button>` : ''}
+              </div>
+            </div>`;
+          }).join('')}</div>`}
         </main>
-
-        <!-- Magenta Floating Add Button (matching screenshot) -->
-        <button onclick="openAddParty()" class="fixed right-4 bottom-16 z-20 rounded-full bg-[#b80054] px-5 py-3 text-xs font-extrabold tracking-wide text-white shadow-lg hover:bg-pink-800">
-          + ADD ${activeTab}
-        </button>
-
-        ${renderBottomNav()}
-      `;
+        <button onclick="openAddParty()" class="fixed right-4 bottom-16 z-20 rounded-full bg-[#b80054] px-5 py-3 text-xs font-extrabold tracking-wide text-white shadow-lg">+ ADD ${activeTab}</button>
+        ${renderBottomNav()}`;
 
       const sb = document.getElementById('searchBox');
-      sb.addEventListener('input', (e) => {
-        searchQuery = e.target.value;
-        const pos = e.target.selectionStart;
-        render();
-        const next = document.getElementById('searchBox');
-        next.focus();
-        next.setSelectionRange(pos, pos);
-      });
+      sb.addEventListener('input', (e) => { searchQuery = e.target.value; const pos = e.target.selectionStart; render(); const nx = document.getElementById('searchBox'); nx.focus(); nx.setSelectionRange(pos, pos); });
     }
 
     function renderBottomNav() {
-      return `
-        <nav class="fixed right-0 bottom-0 left-0 z-20 mx-auto grid max-w-md grid-cols-2 border-t border-slate-200 bg-white text-center text-xs font-bold">
-          <button onclick="switchBottomNav('PARTIES')" class="border-t-2 py-2.5 ${bottomNav === 'PARTIES' ? 'border-[#0b4ea2] text-[#0b4ea2]' : 'border-transparent text-slate-500'}">👥 Parties</button>
-          <button onclick="switchBottomNav('MORE')" class="border-t-2 py-2.5 ${bottomNav === 'MORE' || bottomNav === 'UPI' ? 'border-[#0b4ea2] text-[#0b4ea2]' : 'border-transparent text-slate-500'}">⋯ More</button>
-        </nav>
-      `;
+      return `<nav class="fixed right-0 bottom-0 left-0 z-20 mx-auto grid max-w-md grid-cols-2 border-t border-slate-200 bg-white text-center text-xs font-bold">
+        <button onclick="switchBottomNav('PARTIES')" class="border-t-2 py-2.5 ${bottomNav==='PARTIES'?'border-[#0b4ea2] text-[#0b4ea2]':'border-transparent text-slate-500'}">👥 Parties</button>
+        <button onclick="switchBottomNav('MORE')" class="border-t-2 py-2.5 ${bottomNav!=='PARTIES'?'border-[#0b4ea2] text-[#0b4ea2]':'border-transparent text-slate-500'}">⋯ More</button>
+      </nav>`;
     }
 
-    // Receiver for native Android APK UPI notifications
     window.receiveNativeUpiBatch = function (items) {
       if (!Array.isArray(items) || !items.length) return;
       const firm = getActiveFirm();
       items.forEach(item => {
         const lower = (item.rawText || '').toLowerCase();
         let target = firm.parties.find(p => p.name.length >= 2 && lower.includes(p.name.toLowerCase()));
-        if (!target) {
-          target = { id: 'p_' + Date.now() + Math.random(), role: item.type === 'GAVE' ? 'SUPPLIER' : 'CUSTOMER', name: 'UPI Auto Entry', phone: '', upiId: '', transactions: [] };
-          firm.parties.unshift(target);
-        }
-        target.transactions.unshift({
-          id: 't_' + Date.now() + Math.random(),
-          type: item.type,
-          amount: Number(item.amount),
-          note: (item.rawText || 'UPI Entry').slice(0, 60),
-          mode: 'UPI',
-          utr: item.utr || '',
-          date: new Date(item.date || Date.now()).toISOString()
-        });
+        if (!target) { target = { id: 'p_' + Date.now() + Math.random(), role: item.type==='GAVE'?'SUPPLIER':'CUSTOMER', name: 'UPI Auto Entry', phone: '', upiId: '', transactions: [] }; firm.parties.unshift(target); }
+        target.transactions.unshift({ id: 't_' + Date.now() + Math.random(), type: item.type, amount: Number(item.amount), note: (item.rawText||'UPI Entry').slice(0,60), mode: 'UPI', utr: item.utr||'', date: new Date(item.date||Date.now()).toISOString() });
       });
-      saveState();
-      render();
+      saveState(); render();
     };
 
     syncAuthOverlays();
     render();
-
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js');
-    }
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
   </script>
 </body>
 </html>
