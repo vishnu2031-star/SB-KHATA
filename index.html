@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -8,10 +9,12 @@
   <meta name="apple-mobile-web-app-title" content="SB KHATA" />
   <title>SB KHATA — Digital Ledger</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect x='4' y='4' width='112' height='112' rx='26' fill='%23ffffff' stroke='%23162b49' stroke-width='4'/%3E%3Cpath d='M22 30 C38 30 50 35 60 44 L60 94 C50 86 38 82 22 82 Z' fill='none' stroke='%23162b49' stroke-width='5' stroke-linejoin='round'/%3E%3Cpath d='M98 30 C82 30 70 35 60 44 L60 94 C70 86 82 82 98 82 Z' fill='none' stroke='%2316a34a' stroke-width='5' stroke-linejoin='round'/%3E%3Ctext x='41' y='67' text-anchor='middle' font-family='sans-serif' font-size='34' font-weight='900' fill='%23162b49'%3ES%3C/text%3E%3Ctext x='79' y='67' text-anchor='middle' font-family='sans-serif' font-size='34' font-weight='900' fill='%23f59e0b'%3EB%3C/text%3E%3Cpath d='M48 62 L58 72 L78 48' fill='none' stroke='%2316a34a' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/png" href="app-logo-512.png" />
+  <link rel="apple-touch-icon" href="app-logo-512.png" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body class="bg-slate-100 text-slate-900 antialiased">
@@ -202,10 +205,77 @@
     </form>
   </div>
 
+  <!-- Built-in Khatabook PDF Auto-Sync Modal -->
+  <div id="kbPdfModal" class="fixed inset-0 z-[70] hidden items-end justify-center bg-black/60 sm:items-center">
+    <div class="flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-white text-slate-900 sm:rounded-3xl">
+      <div class="flex items-center justify-between bg-[#0b4ea2] px-4 py-3.5 text-white">
+        <div>
+          <h2 class="text-sm font-extrabold">Auto-Sync Khatabook PDF</h2>
+          <p class="text-[11px] text-blue-100">Automatically adds parties &amp; past entries from 1 or more PDFs</p>
+        </div>
+        <button type="button" onclick="closeModal('kbPdfModal')" class="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-sm font-bold">✕</button>
+      </div>
+      <div class="flex-1 overflow-y-auto p-4">
+        <label for="kbPdfFileInput" class="mb-3 block cursor-pointer rounded-2xl border-2 border-dashed border-[#0b4ea2] bg-blue-50 px-3 py-4 text-center text-xs font-extrabold text-[#0b4ea2]">
+          📂 Select Khatabook PDF(s) to Auto-Sync
+        </label>
+        <input id="kbPdfFileInput" type="file" accept="application/pdf,.pdf" multiple class="hidden" onchange="handleKbPdfSelect(event)" />
+
+        <div class="mb-3 flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs">
+          <label class="flex cursor-pointer items-center gap-1.5 font-bold text-slate-700">
+            <input id="kbAutoModeChk" type="checkbox" checked class="h-4 w-4 accent-[#0b4ea2]" />
+            Auto-record immediately
+          </label>
+          <select id="kbPdfRole" class="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold">
+            <option value="AUTO">Auto (Customer/Supplier)</option>
+            <option value="CUSTOMER">Force Customer</option>
+            <option value="SUPPLIER">Force Supplier</option>
+          </select>
+        </div>
+
+        <button id="kbPdfUndoBtn" type="button" onclick="undoLastKbPdfSync()" class="mb-3 hidden w-full rounded-xl border border-rose-200 bg-rose-50 py-2 text-xs font-bold text-rose-700">
+          ↩️ Undo Last PDF Sync
+        </button>
+
+        <div id="kbPdfStatus" class="mb-2 text-xs font-semibold text-slate-600"></div>
+
+        <div id="kbPdfReview" class="hidden">
+          <div id="kbPdfTotals" class="mb-2 grid grid-cols-3 gap-1.5 text-center"></div>
+          <div id="kbPdfRows" class="max-h-56 overflow-y-auto rounded-xl border border-slate-200"></div>
+          <button type="button" onclick="confirmKbPdfSync()" class="mt-3 w-full rounded-xl bg-emerald-600 py-3 text-sm font-extrabold text-white">✅ Sync Selected Records</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script>
     const STATE_KEY = 'sb_khata_firms_v2';
+    const KB_UNDO_KEY = 'sb_khata_pre_pdf_sync_backup';
     const DRIVE_BACKUP_NAME = 'SB_KHATA_CLOUD_BACKUP.json';
     const AVATAR_COLORS = ['bg-indigo-700', 'bg-teal-600', 'bg-pink-600', 'bg-amber-600', 'bg-green-600', 'bg-orange-600', 'bg-blue-600', 'bg-rose-500'];
+
+    function normalizeStateCase(st) {
+      if (!st || !Array.isArray(st.firms)) return st;
+      let fixed = false;
+      st.firms.forEach(f => {
+        if (!Array.isArray(f.parties)) f.parties = [];
+        f.parties.forEach(p => {
+          const r = String(p.role || p.type || 'CUSTOMER').toUpperCase();
+          if (p.role !== r) { p.role = r; fixed = true; }
+          if (typeof p.upiId !== 'string') { p.upiId = ''; fixed = true; }
+          if (!Array.isArray(p.transactions)) p.transactions = [];
+          p.transactions.forEach(t => {
+            const tp = String(t.type || 'GAVE').toUpperCase();
+            if (t.type !== tp) { t.type = tp; fixed = true; }
+            const md = String(t.mode || 'CASH').toUpperCase();
+            if (t.mode !== md) { t.mode = md; fixed = true; }
+            if (typeof t.utr !== 'string') { t.utr = ''; fixed = true; }
+          });
+        });
+      });
+      if (fixed) localStorage.setItem(STATE_KEY, JSON.stringify(st));
+      return st;
+    }
 
     function loadInitialState() {
       const saved = localStorage.getItem(STATE_KEY);
@@ -213,7 +283,7 @@
         try {
           const p = JSON.parse(saved);
           if (p && Array.isArray(p.firms) && p.firms.length) {
-            return { account: { phone: '', name: '' }, security: { lockEnabled: false, pin: '' }, googleClientId: '', lastBackup: null, lastGoogleBackup: null, ...p };
+            return normalizeStateCase({ account: { phone: '', name: '' }, security: { lockEnabled: false, pin: '' }, googleClientId: '', lastBackup: null, lastGoogleBackup: null, ...p });
           }
         } catch {}
       }
@@ -252,6 +322,219 @@
     function timeAgo(iso) { if (!iso) return 'No entries yet'; const d = Math.floor((Date.now()-new Date(iso).getTime())/1000); return d<60?'Just now':d<3600?`${Math.floor(d/60)} min ago`:d<86400?`${Math.floor(d/3600)} hours ago`:d<172800?'Yesterday':formatEntryDate(iso); }
     function openModal(id) { const el = document.getElementById(id); el.classList.remove('hidden'); el.classList.add('flex'); }
     function closeModal(id) { const el = document.getElementById(id); el.classList.add('hidden'); el.classList.remove('flex'); }
+
+    // --- Built-in Khatabook PDF Auto-Sync ---
+    const KB_MONTHS = { jan:1, january:1, feb:2, february:2, mar:3, march:3, apr:4, april:4, may:5, jun:6, june:6, jul:7, july:7, aug:8, august:8, sep:9, sept:9, september:9, oct:10, october:10, nov:11, november:11, dec:12, december:12 };
+    let kbParsedRecords = [];
+
+    function openKbPdfModal() {
+      document.getElementById('kbPdfStatus').textContent = '';
+      document.getElementById('kbPdfReview').classList.add('hidden');
+      document.getElementById('kbPdfUndoBtn').classList.toggle('hidden', !localStorage.getItem(KB_UNDO_KEY));
+      openModal('kbPdfModal');
+    }
+
+    function kbPad2(n) { return String(n).padStart(2, '0'); }
+    function kbNormYear(y) { const n = parseInt(y, 10); if (n < 100) return (n >= 18 && n <= 35) ? 2000 + n : null; return (n >= 2015 && n <= 2035) ? n : null; }
+    function kbParseDate(str, defYear) {
+      if (!str) return null;
+      const s = str.replace(/\s+/g, ' ').trim(), yr = defYear || new Date().getFullYear();
+      let m = s.match(/\b(\d{1,2})[\s\-\/]+([A-Za-z]{3,9}),?[\s\-\/]+(20\d{2})\b/);
+      if (m) { const mo = KB_MONTHS[m[2].toLowerCase()], y = kbNormYear(m[3]), d = parseInt(m[1], 10); if (mo && y && d >= 1 && d <= 31) return `${y}-${kbPad2(mo)}-${kbPad2(d)}`; }
+      m = s.match(/\b(\d{1,2})[\s\-\/]+([A-Za-z]{3,9}),?[\s\-\/]+(\d{2})(?![,\d])\b/);
+      if (m) { const mo = KB_MONTHS[m[2].toLowerCase()], y = kbNormYear(m[3]), d = parseInt(m[1], 10); if (mo && y && d >= 1 && d <= 31) return `${y}-${kbPad2(mo)}-${kbPad2(d)}`; }
+      m = s.match(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})\b/);
+      if (m) { const d = parseInt(m[1], 10), mo = parseInt(m[2], 10), y = kbNormYear(m[3]); if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && y) return `${y}-${kbPad2(mo)}-${kbPad2(d)}`; }
+      m = s.match(/\b(20\d{2})-(\d{1,2})-(\d{1,2})\b/);
+      if (m) { const y = kbNormYear(m[1]), mo = parseInt(m[2], 10), d = parseInt(m[3], 10); if (y && mo >= 1 && mo <= 12 && d >= 1 && d <= 31) return `${y}-${kbPad2(mo)}-${kbPad2(d)}`; }
+      m = s.match(/\b(\d{1,2})[\s\-]+([A-Za-z]{3,9})\b/);
+      if (m) { const d = parseInt(m[1], 10), mo = KB_MONTHS[m[2].toLowerCase()]; if (mo && d >= 1 && d <= 31) return `${yr}-${kbPad2(mo)}-${kbPad2(d)}`; }
+      return null;
+    }
+    function kbParseAmt(str) {
+      if (!str) return null;
+      const c = str.replace(/₹|Rs\.?|INR/gi, '').replace(/\b(Dr|Cr|Gave|Got|You Gave|You Got)\b/gi, '').replace(/[,\s]/g, '').replace(/^[+-]/, '').trim();
+      if (!/^\d+(\.\d{1,2})?$/.test(c)) return null;
+      const v = parseFloat(c);
+      return (isFinite(v) && v > 0 && v < 1e10) ? Math.round(v * 100) / 100 : null;
+    }
+    function kbCleanParty(name) {
+      const c = (name || '').replace(/(?:\+91[\s\-]?)?[6-9]\d{9}/g, '').replace(/^(customer|party|supplier|name|statement of|account statement)\s*[:\-]?\s*/i, '').replace(/\s+/g, ' ').trim();
+      return /^(khata|khatabook|statement|report|ledger|account|transactions|daybook|summary|pdf)$/i.test(c) ? '' : c;
+    }
+    function kbExtractPhone(t) { const m = (t || '').match(/(?:\+91[\s\-]?)?([6-9]\d{9})\b/); return m ? m[1] : ''; }
+    function kbDetectRole(text, fileName) { return /\b(supplier|suppliers|vendor|purchase|wholesaler|distributor)\b/i.test((text || '') + ' ' + (fileName || '')) ? 'SUPPLIER' : 'CUSTOMER'; }
+
+    async function kbReadPdfRecords(file) {
+      if (!window.pdfjsLib) throw new Error('PDF reader loading — please try again in 2 seconds.');
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      const pdf = await window.pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+      const pages = [];
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const page = await pdf.getPage(p);
+        const vp = page.getViewport({ scale: 1.0 });
+        const tc = await page.getTextContent();
+        const items = tc.items.map(it => ({ str: (it.str || '').trim(), x: Math.round(it.transform[4] * 10) / 10, y: Math.round(it.transform[5] * 10) / 10, w: it.width || 0 })).filter(it => it.str);
+        items.sort((a, b) => b.y - a.y || a.x - b.x);
+        const rows = [];
+        for (const it of items) {
+          let r = rows.find(x => Math.abs(x.y - it.y) <= 4.5);
+          if (!r) { r = { y: it.y, w: vp.width || 595, items: [] }; rows.push(r); }
+          r.items.push(it);
+        }
+        rows.forEach(r => { r.items.sort((a, b) => a.x - b.x); r.text = r.items.map(i => i.str).join(' ').replace(/\s+/g, ' ').trim(); });
+        pages.push({ rows });
+      }
+      const allRows = pages.flatMap(p => p.rows);
+      let reportYear = new Date().getFullYear();
+      for (const r of allRows.slice(0, 20)) {
+        const m4 = r.text.match(/\b(202\d|203\d)\b/); if (m4) { reportYear = parseInt(m4[1], 10); break; }
+        const m2 = r.text.match(/\b\d{1,2}[\/\-]\d{1,2}[\/\-](2\d|3\d)\b/); if (m2) { reportYear = 2000 + parseInt(m2[1], 10); break; }
+      }
+      let headerIdx = -1, cols = null;
+      for (let i = 0; i < allRows.length; i++) {
+        const lw = allRows[i].text.toLowerCase();
+        if (/(debit|credit|you gave|you got|\bgave\b|\bgot\b|paid|received)/.test(lw) && /(date|name|customer|party|supplier|detail|particular)/.test(lw)) {
+          const c = {};
+          allRows[i].items.forEach((it, j) => {
+            const s = it.str.toLowerCase(), cx = it.x + it.w / 2;
+            if (!c.date && /\bdate\b/.test(s)) c.date = cx;
+            else if (!c.party && /(customer|party|supplier|name)/.test(s) && !/business/.test(s)) c.party = cx;
+            else if (!c.details && /(detail|note|remark|description|particular|entry)/.test(s)) c.details = cx;
+            else if (!c.gave && /(gave|debit|paid|\bdr\b)/.test(s)) c.gave = cx;
+            else if (!c.got && /(got|credit|received|\bcr\b)/.test(s)) c.got = cx;
+            else if (!c.balance && /(balance|\bbal\b|net)/.test(s)) c.balance = cx;
+            const pair = s + ' ' + (allRows[i].items[j + 1]?.str || '').toLowerCase();
+            if (!c.gave && /(you gave|debit)/.test(pair)) c.gave = cx;
+            if (!c.got && /(you got|credit)/.test(pair)) c.got = cx;
+          });
+          if (c.gave !== undefined || c.got !== undefined) { headerIdx = i; cols = c; break; }
+        }
+      }
+      const topRows = (pages[0]?.rows || []).slice(0, headerIdx > 0 ? headerIdx : 12);
+      const headerRole = kbDetectRole(topRows.map(r => r.text).join(' '), file.name);
+      let headerParty = '', headerPhone = '';
+      topRows.forEach(r => {
+        const m1 = r.text.match(/(?:customer|party|supplier)\s*name\s*[:\-]\s*(.+)/i) || r.text.match(/(?:account\s+statement|statement|ledger|khata)\s+(?:of|for)\s+(.+)/i);
+        if (m1 && !headerParty) headerParty = kbCleanParty(m1[1]);
+        if (!headerPhone) headerPhone = kbExtractPhone(r.text);
+      });
+      if (!headerParty) headerParty = kbCleanParty(file.name.replace(/\.pdf$/i, '').replace(/[_\-]+/g, ' ').replace(/\d{2,8}/g, '')) || 'Imported Party';
+
+      const records = [];
+      let lastRec = null, activeParty = headerParty;
+      const isIgn = t => !t || /^(total|grand total|net balance|closing balance|report generated|powered by|page \d+|generated on|khatabook|download khatabook)/i.test(t) || /\b(total debit|total credit|total you gave|total you got|net balance)\b/i.test(t);
+
+      for (let i = headerIdx + 1; i < allRows.length; i++) {
+        const row = allRows[i];
+        if (isIgn(row.text) || /(you gave|debit).*(you got|credit)/i.test(row.text)) continue;
+        if (cols) {
+          const b = { date: [], party: [], details: [], gave: [], got: [], balance: [] };
+          row.items.forEach(it => {
+            const cx = it.x + it.w / 2;
+            let best = null, bd = Infinity;
+            Object.entries(cols).forEach(([k, x]) => { const d = Math.abs(cx - x); if (d < bd) { bd = d; best = k; } });
+            if (best && b[best]) b[best].push(it.str);
+          });
+          const pName = kbCleanParty(b.party.join(' '));
+          if (pName) activeParty = pName;
+          const dStr = kbParseDate(b.date.join(' '), reportYear);
+          const gave = kbParseAmt(b.gave.join(' ')), got = kbParseAmt(b.got.join(' '));
+          const note = b.details.join(' ').trim();
+          const rRole = /\bsupplier\b/i.test(row.text) ? 'SUPPLIER' : /\bcustomer\b/i.test(row.text) ? 'CUSTOMER' : headerRole;
+          if (dStr && (gave || got)) {
+            lastRec = { partyName: cols.party !== undefined ? (pName || activeParty) : headerParty, phone: cols.party !== undefined ? kbExtractPhone(row.text) : headerPhone, role: rRole, date: dStr, type: gave ? 'GAVE' : 'GOT', amount: gave || got, note: note || 'Khatabook PDF Import', selected: true };
+            records.push(lastRec);
+          } else if (!dStr && !gave && !got && lastRec && note && note.length < 150 && !/^\d{1,2}:\d{2}/.test(note)) {
+            lastRec.note = lastRec.note === 'Khatabook PDF Import' ? note : `${lastRec.note} ${note}`.trim();
+          }
+        } else {
+          const left = row.items.filter(it => it.x < row.w * 0.35).map(it => it.str).join(' ');
+          const dStr = kbParseDate(left, reportYear);
+          if (!dStr) continue;
+          const rightAmts = row.items.filter(it => it.x >= row.w * 0.45).map(it => kbParseAmt(it.str)).filter(Boolean);
+          if (!rightAmts.length) continue;
+          const isGot = /\b(got|credit|cr|received)\b/i.test(row.text);
+          const note = row.items.filter(it => it.x >= row.w * 0.18 && it.x < row.w * 0.55).map(it => it.str).join(' ').trim();
+          records.push({ partyName: headerParty, phone: headerPhone, role: headerRole, date: dStr, type: isGot ? 'GOT' : 'GAVE', amount: rightAmts[0], note: note || 'Khatabook PDF Import', selected: true });
+        }
+      }
+      return records;
+    }
+
+    function kbApplySync(records, overrideRole) {
+      localStorage.setItem(KB_UNDO_KEY, JSON.stringify(state));
+      const firm = getActiveFirm();
+      const dupSet = new Set();
+      firm.parties.forEach(p => (p.transactions || []).forEach(t => dupSet.add(`${p.name.trim().toLowerCase()}|${String(t.date).slice(0,10)}|${Number(t.amount).toFixed(2)}|${t.type}`)));
+      let addedCustomers = 0, addedSuppliers = 0, addedEntries = 0, skippedDuplicates = 0;
+
+      records.forEach(rec => {
+        if (!rec.selected || !rec.amount) return;
+        const pName = (rec.partyName || 'Imported Party').trim();
+        const role = overrideRole !== 'AUTO' ? overrideRole : (rec.role || 'CUSTOMER');
+        const dk = `${pName.toLowerCase()}|${rec.date}|${Number(rec.amount).toFixed(2)}|${rec.type}`;
+        if (dupSet.has(dk)) { skippedDuplicates++; return; }
+
+        let party = firm.parties.find(p => p.role === role && ((rec.phone && p.phone && p.phone.replace(/\D/g,'').endsWith(rec.phone)) || p.name.trim().toLowerCase() === pName.toLowerCase()));
+        if (!party) {
+          party = { id: 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2,6), role, name: pName, phone: rec.phone || '', upiId: '', transactions: [] };
+          firm.parties.unshift(party);
+          if (role === 'SUPPLIER') addedSuppliers++; else addedCustomers++;
+        }
+        const isUpi = /\b(upi|bhim|gpay|phonepe|paytm|qr)\b/i.test(rec.note || '');
+        party.transactions.unshift({ id: 't_' + Date.now() + '_' + Math.random().toString(36).slice(2,6), type: rec.type, amount: Number(rec.amount), note: rec.note || 'Khatabook PDF Import', mode: isUpi ? 'UPI' : 'CASH', utr: '', date: new Date(`${rec.date}T12:00:00`).toISOString() });
+        dupSet.add(dk);
+        addedEntries++;
+      });
+
+      saveState();
+      if (addedSuppliers > 0 && addedCustomers === 0) activeTab = 'SUPPLIER';
+      else if (addedCustomers > 0 && addedSuppliers === 0) activeTab = 'CUSTOMER';
+      bottomNav = 'PARTIES'; selectedId = null;
+      closeModal('kbPdfModal');
+      render();
+      alert(`Auto-Sync Complete!\n• Customers added: ${addedCustomers}\n• Suppliers added: ${addedSuppliers}\n• Entries recorded: ${addedEntries}\n• Duplicates skipped: ${skippedDuplicates}`);
+    }
+
+    async function handleKbPdfSelect(e) {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      const stEl = document.getElementById('kbPdfStatus');
+      stEl.textContent = `Reading ${files.length} PDF file(s)...`;
+      try {
+        const all = [];
+        for (const f of files) all.push(...(await kbReadPdfRecords(f)));
+        if (!all.length) { stEl.textContent = 'No dated transaction rows detected in this PDF.'; return; }
+        kbParsedRecords = all;
+        const roleOverride = document.getElementById('kbPdfRole').value;
+        if (document.getElementById('kbAutoModeChk').checked) {
+          kbApplySync(all, roleOverride);
+        } else {
+          stEl.textContent = `Found ${all.length} entries. Tap Sync Selected Records below.`;
+          document.getElementById('kbPdfReview').classList.remove('hidden');
+          const gave = all.filter(r => r.type === 'GAVE').reduce((s, r) => s + r.amount, 0);
+          const got = all.filter(r => r.type === 'GOT').reduce((s, r) => s + r.amount, 0);
+          document.getElementById('kbPdfTotals').innerHTML = `<div class="rounded-lg bg-rose-50 p-1.5 text-[11px] font-bold text-rose-700">Gave<br/>₹${fmt(gave)}</div><div class="rounded-lg bg-emerald-50 p-1.5 text-[11px] font-bold text-emerald-700">Got<br/>₹${fmt(got)}</div><div class="rounded-lg bg-slate-100 p-1.5 text-[11px] font-bold text-slate-700">Entries<br/>${all.length}</div>`;
+          document.getElementById('kbPdfRows').innerHTML = all.map(r => `<div class="flex items-center justify-between border-b border-slate-100 px-2.5 py-2 text-xs"><div><p class="font-bold">${esc(r.partyName)} <span class="text-[10px] text-slate-400">(${r.role})</span></p><p class="text-[10px] text-slate-500">${r.date} • ${esc(r.note)}</p></div><span class="font-bold ${r.type==='GAVE'?'text-rose-600':'text-emerald-600'}">₹${fmt(r.amount)} ${r.type}</span></div>`).join('');
+        }
+      } catch (err) {
+        stEl.textContent = 'Error reading PDF: ' + (err.message || err);
+      } finally {
+        e.target.value = '';
+      }
+    }
+
+    function confirmKbPdfSync() { kbApplySync(kbParsedRecords, document.getElementById('kbPdfRole').value); }
+    function undoLastKbPdfSync() {
+      const snap = localStorage.getItem(KB_UNDO_KEY);
+      if (!snap || !confirm('Restore your ledger to before the last PDF sync?')) return;
+      state = normalizeStateCase(JSON.parse(snap));
+      saveState();
+      localStorage.removeItem(KB_UNDO_KEY);
+      closeModal('kbPdfModal');
+      render();
+    }
 
     // --- Firm Gallery Photo Compression ---
     function handleFirmPhotoSelect(e) {
@@ -406,7 +689,7 @@
           const parsed = await fileRes.json();
           if (!parsed?.firms?.length) return alert('Invalid backup in Google Drive.');
           if (!confirm(`Restore ${parsed.firms.length} firm(s) from Google Drive?`)) return;
-          state = { ...state, ...parsed, googleClientId: state.googleClientId };
+          state = normalizeStateCase({ ...state, ...parsed, googleClientId: state.googleClientId });
           saveState();
           selectedId = null; bottomNav = 'PARTIES';
           alert('Restored from Google Drive!');
@@ -440,7 +723,7 @@
           const parsed = JSON.parse(r.result);
           if (!parsed?.firms?.length) return alert('Invalid backup file.');
           if (!confirm(`Restore ${parsed.firms.length} firm(s)?`)) return;
-          state = { ...state, ...parsed }; saveState(); selectedId = null; bottomNav = 'PARTIES';
+          state = normalizeStateCase({ ...state, ...parsed }); saveState(); selectedId = null; bottomNav = 'PARTIES';
           alert('Backup restored!'); render();
         } catch { alert('Could not read backup file.'); }
       };
@@ -597,7 +880,7 @@
         });
       });
       const net = totalGave - totalGot, netLabel = net > 0 ? `You will get: Rs. ${fmt(net)}` : net < 0 ? `You will give: Rs. ${fmt(Math.abs(net))}` : 'Settled (Rs. 0)';
-            doc.setFillColor(11, 78, 162); doc.rect(0, 0, 210, 32, 'F');
+      doc.setFillColor(11, 78, 162); doc.rect(0, 0, 210, 32, 'F');
       if (firm.photo) {
         try { doc.addImage(firm.photo, 'JPEG', 12, 6, 20, 20); } catch {}
       } else {
@@ -766,6 +1049,13 @@
               <button onclick="logoutPhone()" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold">Switch</button>
             </div>
 
+            <!-- Khatabook PDF Auto-Sync Card -->
+            <div class="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 shadow-xs">
+              <h3 class="mb-1 text-sm font-bold text-slate-800">📄 Sync Past Records from Khatabook PDF</h3>
+              <p class="mb-2.5 text-xs text-slate-600">Select 1 or more Khatabook PDFs to automatically add customers/suppliers and all past entries.</p>
+              <button onclick="openKbPdfModal()" class="w-full rounded-xl bg-[#9b1c1c] py-2.5 text-xs font-extrabold text-white">📂 Auto-Sync Khatabook PDF</button>
+            </div>
+
             <!-- Google Drive Cloud Backup -->
             <div class="rounded-2xl bg-white p-4 shadow-xs">
               <h3 class="mb-1 text-sm font-bold text-slate-800">🟢 Google Account (Drive) Backup</h3>
@@ -871,7 +1161,7 @@
           </div>
         </header>
         <main class="flex-1 bg-white pb-32">
-          ${!list.length ? `<div class="p-10 text-center"><p class="font-semibold text-slate-700">No ${activeTab==='CUSTOMER'?'customers':'suppliers'} found</p><p class="mt-1 text-xs text-slate-500">Tap "+ ADD ${activeTab}" below or pick from Contacts.</p></div>` : `<div class="divide-y divide-slate-100">${list.map(p => {
+          ${!list.length ? `<div class="p-10 text-center"><p class="font-semibold text-slate-700">No ${activeTab==='CUSTOMER'?'customers':'suppliers'} found</p><p class="mt-1 text-xs text-slate-500">Tap "+ ADD ${activeTab}" below or "📄 Auto-Sync PDF" to import from Khatabook.</p></div>` : `<div class="divide-y divide-slate-100">${list.map(p => {
             const sorted = [...p.transactions].sort((a,b) => new Date(b.date)-new Date(a.date)), b = calcBal(sorted);
             return `<div onclick="selectParty('${p.id}')" class="flex cursor-pointer items-center justify-between pl-4 hover:bg-slate-50">
               <div class="flex items-center gap-3 py-3">
@@ -885,6 +1175,7 @@
             </div>`;
           }).join('')}</div>`}
         </main>
+        <button onclick="openKbPdfModal()" class="fixed left-4 bottom-16 z-20 rounded-full border-2 border-amber-300 bg-[#9b1c1c] px-4 py-2.5 text-xs font-extrabold text-white shadow-lg">📄 Auto-Sync PDF</button>
         <button onclick="openAddParty()" class="fixed right-4 bottom-16 z-20 rounded-full bg-[#b80054] px-5 py-3 text-xs font-extrabold tracking-wide text-white shadow-lg">+ ADD ${activeTab}</button>
         ${renderBottomNav()}`;
 
@@ -915,7 +1206,6 @@
     render();
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
   </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="khatabook-sync.js?v=6"></script>
 </body>
 </html>
+```
