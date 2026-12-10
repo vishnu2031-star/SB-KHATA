@@ -1,10 +1,10 @@
+```javascript
 /* ============================================================================
- * SB KHATA — Automatic Khatabook PDF Sync (khatabook-sync.js v5)
- * Fixes:
- *  - Accurate Indian/Khatabook date parsing (never mistakes "02 boys" or "10,000" for a year)
- *  - Column-aware amount extraction (only reads right-side Debit/Credit columns, never note numbers)
- *  - Accurate party name detection (ignores generic "khata"/"khatabook" header text)
- *  - Exact SB KHATA schema detection (parties/customers, transactions/entries, gave/got)
+ * SB KHATA — Automatic Khatabook PDF Sync (khatabook-sync.js v6)
+ * Matched 100% to SB KHATA's exact schema:
+ *   - firm.parties[] with role: 'CUSTOMER' | 'SUPPLIER'
+ *   - party.transactions[] with type: 'GAVE' | 'GOT', mode: 'CASH' | 'UPI',
+ *     utr: '', date: ISO string
  * ============================================================================ */
 (function () {
   'use strict';
@@ -23,99 +23,55 @@
     return window.pdfjsLib;
   }
 
-  // --------------------------------------------------------------------------
-  // 1. Auto-detect existing SB KHATA localStorage schema
-  // --------------------------------------------------------------------------
-  function getInlineScriptSource() {
+  // Auto-repair any lowercase role/type saved by earlier versions
+  function repairLegacyCase() {
     try {
-      return Array.from(document.scripts)
-        .filter((s) => !s.src)
-        .map((s) => s.textContent || '')
-        .join('\n');
-    } catch (_) {
-      return '';
-    }
-  }
-
-  function countMatches(str, regex) {
-    const m = str.match(regex);
-    return m ? m.length : 0;
-  }
-
-  function detectSchema(rawData) {
-    const src = getInlineScriptSource();
-    const schema = {
-      hasSeparateSuppliers: false,
-      partyArrayKey: 'parties',
-      supplierArrayKey: 'suppliers',
-      partyRoleKey: 'type',
-      txArrayKey: 'transactions',
-      gaveValue: 'gave',
-      gotValue: 'got',
-      noteKey: 'note',
-      dateKey: 'date',
-      modeKey: 'mode',
-    };
-
-    let sampleFirm = null;
-    if (rawData && Array.isArray(rawData.firms) && rawData.firms.length > 0) {
-      sampleFirm =
-        rawData.firms.find((f) => f.id === rawData.activeFirmId) ||
-        rawData.firms[0];
-    }
-
-    if (sampleFirm) {
-      if (Array.isArray(sampleFirm.suppliers)) {
-        schema.hasSeparateSuppliers = true;
-      }
-      if (Array.isArray(sampleFirm.parties)) {
-        schema.partyArrayKey = 'parties';
-      } else if (Array.isArray(sampleFirm.customers)) {
-        schema.partyArrayKey = 'customers';
-      }
-
-      const list = sampleFirm[schema.partyArrayKey] || [];
-      const sampleParty = list.find((p) => p && typeof p === 'object');
-      if (sampleParty) {
-        if ('partyType' in sampleParty) schema.partyRoleKey = 'partyType';
-        else if ('type' in sampleParty) schema.partyRoleKey = 'type';
-        else if ('role' in sampleParty) schema.partyRoleKey = 'role';
-
-        if (Array.isArray(sampleParty.entries) && !Array.isArray(sampleParty.transactions)) {
-          schema.txArrayKey = 'entries';
-        } else if (Array.isArray(sampleParty.txns) && !Array.isArray(sampleParty.transactions)) {
-          schema.txArrayKey = 'txns';
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      if (!data || !Array.isArray(data.firms)) return;
+      let changed = false;
+      for (const firm of data.firms) {
+        if (!Array.isArray(firm.parties)) continue;
+        for (const p of firm.parties) {
+          if (p.role === 'customer' || p.role === 'supplier') {
+            p.role = p.role.toUpperCase();
+            changed = true;
+          } else if (!p.role && (p.type === 'customer' || p.type === 'supplier')) {
+            p.role = p.type.toUpperCase();
+            changed = true;
+          }
+          if (typeof p.upiId !== 'string') {
+            p.upiId = '';
+            changed = true;
+          }
+          if (Array.isArray(p.transactions)) {
+            for (const t of p.transactions) {
+              if (t.type === 'gave' || t.type === 'got') {
+                t.type = t.type.toUpperCase();
+                changed = true;
+              }
+              if (t.mode === 'cash' || t.mode === 'upi') {
+                t.mode = t.mode.toUpperCase();
+                changed = true;
+              }
+              if (typeof t.utr !== 'string') {
+                t.utr = '';
+                changed = true;
+              }
+            }
+          }
         }
       }
-    }
-
-    if (src) {
-      const cleanSrc = src.replace(/Object\.entries\b/g, '');
-      const cEntries = countMatches(cleanSrc, /\.entries\b/g);
-      const cTx = countMatches(cleanSrc, /\.transactions\b/g);
-      const cTxns = countMatches(cleanSrc, /\.txns\b/g);
-
-      if (cEntries > cTx && cEntries > cTxns) schema.txArrayKey = 'entries';
-      else if (cTxns > cTx && cTxns > cEntries) schema.txArrayKey = 'txns';
-      else if (cTx > 0) schema.txArrayKey = 'transactions';
-
-      const cGive = countMatches(src, /===?\s*['"]give['"]|:\s*['"]give['"]/g);
-      const cGave = countMatches(src, /===?\s*['"]gave['"]|:\s*['"]gave['"]/g);
-      const cDebit = countMatches(src, /===?\s*['"]debit['"]|:\s*['"]debit['"]/g);
-      if (cGive > cGave && cGive >= cDebit) {
-        schema.gaveValue = 'give';
-        schema.gotValue = 'get';
-      } else if (cDebit > cGave && cDebit > cGive) {
-        schema.gaveValue = 'debit';
-        schema.gotValue = 'credit';
+      if (changed) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        location.reload();
       }
-    }
-
-    return schema;
+    } catch (_) {}
   }
 
   // --------------------------------------------------------------------------
-  // 2. Strict Date, Amount, Phone & Party Name Parsers
+  // 1. Strict Date, Amount, Phone & Party Name Parsers
   // --------------------------------------------------------------------------
   const MONTHS = {
     jan: 1, january: 1,
@@ -139,7 +95,6 @@
   function normalizeYear(y) {
     const num = parseInt(y, 10);
     if (num < 100) {
-      // Only accept realistic recent Khatabook years (2018-2035) for 2-digit years
       if (num >= 18 && num <= 35) return 2000 + num;
       return null;
     }
@@ -152,7 +107,6 @@
     const s = str.replace(/\s+/g, ' ').trim();
     const fallbackYr = defaultYear || new Date().getFullYear();
 
-    // 1. DD Mon YYYY (4-digit year) e.g., 10 Dec 2024
     let m = s.match(/\b(\d{1,2})[\s\-\/]+([A-Za-z]{3,9}),?[\s\-\/]+(20\d{2})\b/);
     if (m) {
       const d = parseInt(m[1], 10);
@@ -161,7 +115,6 @@
       if (mo && y && d >= 1 && d <= 31) return `${y}-${pad2(mo)}-${pad2(d)}`;
     }
 
-    // 2. DD Mon YY (strictly 2-digit year 18-35, NOT followed by comma or digits like "10,000")
     m = s.match(/\b(\d{1,2})[\s\-\/]+([A-Za-z]{3,9}),?[\s\-\/]+(\d{2})(?![,\d])\b/);
     if (m) {
       const d = parseInt(m[1], 10);
@@ -170,7 +123,6 @@
       if (mo && y && d >= 1 && d <= 31) return `${y}-${pad2(mo)}-${pad2(d)}`;
     }
 
-    // 3. Mon DD, YYYY
     m = s.match(/\b([A-Za-z]{3,9})[\s\-]+(\d{1,2}),?[\s\-]+(20\d{2})\b/);
     if (m) {
       const mo = MONTHS[m[1].toLowerCase()];
@@ -179,7 +131,6 @@
       if (mo && y && d >= 1 && d <= 31) return `${y}-${pad2(mo)}-${pad2(d)}`;
     }
 
-    // 4. DD/MM/YYYY or DD-MM-YYYY or DD/MM/YY (valid year 18-35)
     m = s.match(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})\b/);
     if (m) {
       const d = parseInt(m[1], 10);
@@ -190,7 +141,6 @@
       }
     }
 
-    // 5. YYYY-MM-DD
     m = s.match(/\b(20\d{2})-(\d{1,2})-(\d{1,2})\b/);
     if (m) {
       const y = normalizeYear(m[1]);
@@ -201,7 +151,6 @@
       }
     }
 
-    // 6. DD Mon without year (e.g., "31 Oct" or "13 Nov") -> use report year
     m = s.match(/\b(\d{1,2})[\s\-]+([A-Za-z]{3,9})\b/);
     if (m) {
       const d = parseInt(m[1], 10);
@@ -240,7 +189,6 @@
       .replace(/^(customer|party|supplier|name|statement of|account statement)\s*[:\-]?\s*/i, '')
       .replace(/\s+/g, ' ')
       .trim();
-    // Reject generic Khatabook labels as party names
     if (/^(khata|khatabook|statement|report|ledger|account|transactions|daybook|summary|pdf)$/i.test(cleaned)) {
       return '';
     }
@@ -250,9 +198,9 @@
   function detectPartyRole(text, fileName) {
     const combined = ((text || '') + ' ' + (fileName || '')).toLowerCase();
     if (/\b(supplier|suppliers|vendor|purchase|wholesaler|distributor)\b/.test(combined)) {
-      return 'supplier';
+      return 'SUPPLIER';
     }
-    return 'customer';
+    return 'CUSTOMER';
   }
 
   function detectReportYear(rows) {
@@ -271,7 +219,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // 3. PDF.js Visual Row Extractor
+  // 2. PDF.js Visual Row Extractor
   // --------------------------------------------------------------------------
   async function extractPdfRows(arrayBuffer) {
     const pdfjsLib = ensurePdfJs();
@@ -312,7 +260,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // 4. Smart Khatabook PDF Parser
+  // 3. Smart Khatabook PDF Parser
   // --------------------------------------------------------------------------
   function isIgnoredRow(text) {
     const t = (text || '').toLowerCase();
@@ -448,12 +396,11 @@
         const balText = buckets.balance.join(' ');
         const balAmt = parseAmount(balText);
 
-        // Parse date from Date column ONLY (prevents eating numbers from Notes)
         const parsedDate = parseDateStr(dateText, reportYear);
         const rowRole = /\bsupplier\b/i.test(row.text)
-          ? 'supplier'
+          ? 'SUPPLIER'
           : /\bcustomer\b/i.test(row.text)
-          ? 'customer'
+          ? 'CUSTOMER'
           : headerInfo.role;
 
         if (partyText) activePartyName = partyText;
@@ -467,7 +414,7 @@
                 phone: phoneInRow,
                 role: rowRole,
                 date: todayIso(),
-                type: 'gave',
+                type: 'GAVE',
                 amount: gaveAmt,
                 note: 'Khatabook PDF Summary (You Gave)',
                 selected: true,
@@ -479,7 +426,7 @@
                 phone: phoneInRow,
                 role: rowRole,
                 date: todayIso(),
-                type: 'got',
+                type: 'GOT',
                 amount: gotAmt,
                 note: 'Khatabook PDF Summary (You Got)',
                 selected: true,
@@ -492,7 +439,7 @@
                 phone: phoneInRow,
                 role: rowRole,
                 date: todayIso(),
-                type: isGot ? 'got' : 'gave',
+                type: isGot ? 'GOT' : 'GAVE',
                 amount: balAmt,
                 note: 'Opening Balance (Khatabook PDF)',
                 selected: true,
@@ -510,7 +457,7 @@
             phone: pPhone,
             role: rowRole,
             date: parsedDate,
-            type: gaveAmt ? 'gave' : 'got',
+            type: gaveAmt ? 'GAVE' : 'GOT',
             amount: gaveAmt || gotAmt,
             note: detailText || 'Khatabook PDF Import',
             selected: true,
@@ -526,7 +473,6 @@
           }
         }
       } else {
-        // Fallback parser: take date from leftmost items, amounts ONLY from right half of page
         const leftText = row.items.filter((it) => it.x < row.pageWidth * 0.35).map((it) => it.str).join(' ');
         const parsedDate = parseDateStr(leftText, reportYear);
         if (!parsedDate) continue;
@@ -553,7 +499,7 @@
           phone: headerInfo.phone,
           role: headerInfo.role,
           date: parsedDate,
-          type: isGot ? 'got' : 'gave',
+          type: isGot ? 'GOT' : 'GAVE',
           amount: rightAmounts[0].amt,
           note: noteText || 'Khatabook PDF Import',
           selected: true,
@@ -583,9 +529,9 @@
       records.push({
         partyName: fallbackPartyName || 'Imported Party',
         phone: '',
-        role: fallbackRole || 'customer',
+        role: fallbackRole || 'CUSTOMER',
         date: d,
-        type: isGot ? 'got' : 'gave',
+        type: isGot ? 'GOT' : 'GAVE',
         amount: nums[nums.length - 1],
         note: note || 'Khatabook Import',
         selected: true,
@@ -595,7 +541,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // 5. Auto-Sync & Merge Engine
+  // 4. Sync Engine (100% matched to SB KHATA index.html)
   // --------------------------------------------------------------------------
   function loadAppState() {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -607,32 +553,19 @@
     }
   }
 
-  function makeDuplicateKey(partyName, date, amount, type) {
-    return `${(partyName || '').trim().toLowerCase()}|${date}|${Number(amount).toFixed(2)}|${type}`;
+  function makeDuplicateKey(partyName, dateYmd, amount, type) {
+    return `${(partyName || '').trim().toLowerCase()}|${(dateYmd || '').slice(0, 10)}|${Number(amount).toFixed(2)}|${(type || '').toUpperCase()}`;
   }
 
-  function getExistingDuplicateSet(state, schema) {
+  function getExistingDuplicateSet(state) {
     const set = new Set();
     if (!state || !Array.isArray(state.firms)) return set;
     const firm = state.firms.find((f) => f.id === state.activeFirmId) || state.firms[0];
-    if (!firm) return set;
+    if (!firm || !Array.isArray(firm.parties)) return set;
 
-    const lists = [firm[schema.partyArrayKey] || []];
-    if (schema.hasSeparateSuppliers && Array.isArray(firm[schema.supplierArrayKey])) {
-      lists.push(firm[schema.supplierArrayKey]);
-    }
-
-    for (const list of lists) {
-      for (const p of list) {
-        const txs = p[schema.txArrayKey] || [];
-        for (const t of txs) {
-          const normType =
-            t.type === schema.gotValue || t.type === 'got' || t.type === 'get' || t.type === 'credit'
-              ? 'got'
-              : 'gave';
-          const d = (t[schema.dateKey] || '').slice(0, 10);
-          set.add(makeDuplicateKey(p.name, d, t.amount, normType));
-        }
+    for (const p of firm.parties) {
+      for (const t of p.transactions || []) {
+        set.add(makeDuplicateKey(p.name, t.date, t.amount, t.type));
       }
     }
     return set;
@@ -642,15 +575,15 @@
     const rawStr = localStorage.getItem(STORAGE_KEY);
     const state = loadAppState();
     if (!state || !Array.isArray(state.firms) || state.firms.length === 0) {
-      throw new Error('Please open SB KHATA and log in to a firm first before syncing.');
+      throw new Error('Please log in to SB KHATA first before syncing.');
     }
 
     if (rawStr) localStorage.setItem(UNDO_KEY, rawStr);
 
-    const schema = detectSchema(state);
     const firm = state.firms.find((f) => f.id === state.activeFirmId) || state.firms[0];
-    const dupSet = getExistingDuplicateSet(state, schema);
+    if (!Array.isArray(firm.parties)) firm.parties = [];
 
+    const dupSet = getExistingDuplicateSet(state);
     let addedCustomers = 0;
     let addedSuppliers = 0;
     let addedEntries = 0;
@@ -659,26 +592,20 @@
     for (const rec of records) {
       if (!rec.selected || !rec.amount || rec.amount <= 0) continue;
       const pName = (rec.partyName || 'Imported Party').trim();
-      const role = overrideRole && overrideRole !== 'auto' ? overrideRole : (rec.role || 'customer');
-      const dupKey = makeDuplicateKey(pName, rec.date, rec.amount, rec.type);
+      const role =
+        overrideRole && overrideRole !== 'AUTO'
+          ? overrideRole.toUpperCase()
+          : (rec.role || 'CUSTOMER').toUpperCase();
+      const txType = (rec.type || 'GAVE').toUpperCase() === 'GOT' ? 'GOT' : 'GAVE';
+      const dupKey = makeDuplicateKey(pName, rec.date, rec.amount, txType);
 
       if (dupSet.has(dupKey)) {
         skippedDuplicates++;
         continue;
       }
 
-      const targetListKey =
-        schema.hasSeparateSuppliers && role === 'supplier'
-          ? schema.supplierArrayKey
-          : schema.partyArrayKey;
-
-      if (!Array.isArray(firm[targetListKey])) firm[targetListKey] = [];
-      const partyList = firm[targetListKey];
-
-      let party = partyList.find((p) => {
-        const pRole = p[schema.partyRoleKey] || p.type || p.role || p.partyType;
-        const sameRole = schema.hasSeparateSuppliers || !pRole || pRole === role;
-        if (!sameRole) return false;
+      let party = firm.parties.find((p) => {
+        if ((p.role || 'CUSTOMER').toUpperCase() !== role) return false;
         if (rec.phone && p.phone && p.phone.replace(/\D/g, '').endsWith(rec.phone)) return true;
         return (p.name || '').trim().toLowerCase() === pName.toLowerCase();
       });
@@ -686,34 +613,31 @@
       if (!party) {
         party = {
           id: 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+          role: role,
           name: pName,
           phone: rec.phone || '',
-          createdAt: new Date().toISOString(),
+          upiId: '',
+          transactions: [],
         };
-        if (!schema.hasSeparateSuppliers) {
-          party[schema.partyRoleKey] = role;
-          party.type = role;
-          party.role = role;
-          party.partyType = role;
-        }
-        party[schema.txArrayKey] = [];
-        partyList.push(party);
-        if (role === 'supplier') addedSuppliers++;
+        firm.parties.unshift(party);
+        if (role === 'SUPPLIER') addedSuppliers++;
         else addedCustomers++;
       }
 
-      if (!Array.isArray(party[schema.txArrayKey])) party[schema.txArrayKey] = [];
-      const txObj = {
-        id: 't_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
-        type: rec.type === 'got' ? schema.gotValue : schema.gaveValue,
-        amount: Number(rec.amount),
-        createdAt: new Date(rec.date + 'T12:00:00').toISOString(),
-      };
-      txObj[schema.dateKey] = rec.date;
-      txObj[schema.noteKey] = rec.note || 'Khatabook PDF Import';
-      txObj[schema.modeKey] = 'cash';
+      if (!Array.isArray(party.transactions)) party.transactions = [];
+      const noteStr = rec.note || 'Khatabook PDF Import';
+      const isUpi = /\b(upi|bhim|gpay|phonepe|paytm|qr)\b/i.test(noteStr);
 
-      party[schema.txArrayKey].push(txObj);
+      party.transactions.unshift({
+        id: 't_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+        type: txType,
+        amount: Number(rec.amount),
+        note: noteStr,
+        mode: isUpi ? 'UPI' : 'CASH',
+        utr: '',
+        date: new Date(`${rec.date}T12:00:00`).toISOString(),
+      });
+
       dupSet.add(dupKey);
       addedEntries++;
     }
@@ -731,15 +655,16 @@
   }
 
   // --------------------------------------------------------------------------
-  // 6. Floating Button & Auto-Sync Modal
+  // 5. Floating Button & Auto-Sync Modal
   // --------------------------------------------------------------------------
-  let parsedState = { mode: 'single_party', records: [], dupSet: new Set() };
+  let parsedState = { records: [], dupSet: new Set() };
 
   function formatINR(n) {
     return '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
   }
 
   function injectUI() {
+    repairLegacyCase();
     if (document.getElementById('kbPdfSyncBtn')) return;
 
     const style = document.createElement('style');
@@ -821,9 +746,9 @@
               Auto-record immediately
             </label>
             <select id="kbPdfRole" style="border:1px solid #cbd5e1;border-radius:8px;padding:4px 6px;font-size:11px;font-weight:700;background:#fff;">
-              <option value="auto">Auto (Customer/Supplier)</option>
-              <option value="customer">Force Customer</option>
-              <option value="supplier">Force Supplier</option>
+              <option value="AUTO">Auto (Customer/Supplier)</option>
+              <option value="CUSTOMER">Force Customer</option>
+              <option value="SUPPLIER">Force Supplier</option>
             </select>
           </div>
 
@@ -868,7 +793,7 @@
       const txt = document.getElementById('kbPasteText').value;
       const pName = document.getElementById('kbPasteParty').value.trim() || 'Imported Party';
       const roleVal = document.getElementById('kbPdfRole').value;
-      const recs = parsePastedText(txt, pName, roleVal === 'supplier' ? 'supplier' : 'customer');
+      const recs = parsePastedText(txt, pName, roleVal === 'SUPPLIER' ? 'SUPPLIER' : 'CUSTOMER');
       if (recs.length === 0) {
         setStatus('No dated entries found in pasted text.', true);
         return;
@@ -953,8 +878,7 @@
       }
 
       const state = loadAppState();
-      const schema = detectSchema(state);
-      parsedState = { mode: 'multi', records: allRecords, dupSet: getExistingDuplicateSet(state, schema) };
+      parsedState = { records: allRecords, dupSet: getExistingDuplicateSet(state) };
       setStatus(`Found ${allRecords.length} record(s) from ${files.length} PDF(s).`, false);
       renderPreview();
     } catch (err) {
@@ -987,7 +911,7 @@
       }
       if (r.selected) {
         newCount++;
-        if (r.type === 'gave') gaveSum += r.amount;
+        if (r.type === 'GAVE') gaveSum += r.amount;
         else gotSum += r.amount;
       }
     });
@@ -1009,8 +933,8 @@
 
     rowsEl.innerHTML = parsedState.records
       .map((r, idx) => {
-        const color = r.type === 'gave' ? '#dc2626' : '#16a34a';
-        const label = r.type === 'gave' ? 'Gave' : 'Got';
+        const color = r.type === 'GAVE' ? '#dc2626' : '#16a34a';
+        const label = r.type === 'GAVE' ? 'Gave' : 'Got';
         const opacity = r._isDup ? '0.45' : '1';
         return `
           <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #f1f5f9;opacity:${opacity};font-size:12px;">
@@ -1041,7 +965,7 @@
     rowsEl.querySelectorAll('.kbFlipBtn').forEach((b) => {
       b.addEventListener('click', (e) => {
         const i = Number(e.currentTarget.dataset.flip);
-        parsedState.records[i].type = parsedState.records[i].type === 'gave' ? 'got' : 'gave';
+        parsedState.records[i].type = parsedState.records[i].type === 'GAVE' ? 'GOT' : 'GAVE';
         renderPreview();
       });
     });
@@ -1053,3 +977,4 @@
     injectUI();
   }
 })();
+```
