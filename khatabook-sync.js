@@ -1,11 +1,8 @@
 /* ============================================================================
- * SB KHATA — Khatabook PDF Sync & Past Records Importer (khatabook-sync.js)
- * Works 100% offline in the browser using PDF.js (no server upload required).
- * Supports:
- *   1. Single Customer / Supplier Account Statement PDF
- *   2. All Transactions / Daybook Report PDF
- *   3. All Customers / Parties Summary PDF
- *   4. Duplicate detection + 1-tap Undo Last Sync
+ * SB KHATA — Automatic Khatabook PDF Sync (khatabook-sync.js v4)
+ * 1-Tap Auto-Sync: Select 1 or multiple Khatabook PDFs and SB KHATA
+ * automatically detects Customer vs Supplier, creates missing parties,
+ * records all past entries with original dates, skips duplicates, and refreshes.
  * ============================================================================ */
 (function () {
   'use strict';
@@ -14,10 +11,9 @@
   const UNDO_KEY = 'sb_khata_pre_pdf_sync_backup';
   const PDFJS_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
-  // Ensure PDF.js worker is configured if loaded
   function ensurePdfJs() {
     if (!window.pdfjsLib) {
-      throw new Error('PDF reader library did not load. Please check your internet connection and reload.');
+      throw new Error('PDF reader library did not load. Check your internet connection and reload.');
     }
     if (!window.pdfjsLib.GlobalWorkerOptions.workerSrc) {
       window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
@@ -26,7 +22,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // 1. Auto-detect existing SB KHATA localStorage schema (non-destructive)
+  // 1. Auto-detect existing SB KHATA localStorage schema
   // --------------------------------------------------------------------------
   function getInlineScriptSource() {
     try {
@@ -45,7 +41,7 @@
       hasSeparateSuppliers: false,
       partyArrayKey: 'customers',
       supplierArrayKey: 'suppliers',
-      partyRoleKey: 'role',
+      partyRoleKey: 'type',
       txArrayKey: 'transactions',
       gaveValue: 'gave',
       gotValue: 'got',
@@ -54,7 +50,6 @@
       modeKey: 'mode',
     };
 
-    // Inspect live data first
     let sampleFirm = null;
     if (rawData && Array.isArray(rawData.firms) && rawData.firms.length > 0) {
       sampleFirm =
@@ -98,7 +93,6 @@
       }
     }
 
-    // Fallback inspection of inline script if live arrays are empty
     if (src) {
       if (!sampleFirm || !(sampleFirm[schema.partyArrayKey] || []).length) {
         if (/suppliers\s*:\s*\[/.test(src)) {
@@ -111,11 +105,14 @@
         } else if (/\.role\s*===?\s*['"](customer|supplier)['"]|role\s*:\s*['"](customer|supplier)['"]/.test(src)) {
           schema.partyRoleKey = 'role';
         }
-        if (/\.entries\b/.test(src) && !/\.transactions\b/.test(src)) {
+
+        const cleanSrc = src.replace(/Object\.entries\b/g, '');
+        if (/\.entries\b/.test(cleanSrc) && !/\.transactions\b/.test(cleanSrc)) {
           schema.txArrayKey = 'entries';
-        } else if (/\.txns\b/.test(src) && !/\.transactions\b/.test(src)) {
+        } else if (/\.txns\b/.test(cleanSrc) && !/\.transactions\b/.test(cleanSrc)) {
           schema.txArrayKey = 'txns';
         }
+
         if (/===?\s*['"]give['"]|:\s*['"]give['"]/.test(src) && !/===?\s*['"]gave['"]|:\s*['"]gave['"]/.test(src)) {
           schema.gaveValue = 'give';
           schema.gotValue = 'get';
@@ -130,7 +127,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // 2. Date & Amount Parsers (Indian / Khatabook formats)
+  // 2. Date, Amount, Phone & Role Parsers
   // --------------------------------------------------------------------------
   const MONTHS = {
     jan: 1, january: 1,
@@ -161,7 +158,6 @@
     if (!str) return null;
     const s = str.replace(/\s+/g, ' ').trim();
 
-    // Format: 10 Dec 24 / 10 Dec 2024 / 10 Dec, 24 / 10-Dec-2024
     let m = s.match(/\b(\d{1,2})[\s\-\/]+([A-Za-z]{3,9}),?[\s\-\/]+(\d{2,4})\b/);
     if (m) {
       const d = parseInt(m[1], 10);
@@ -172,7 +168,6 @@
       }
     }
 
-    // Format: Dec 10, 2024
     m = s.match(/\b([A-Za-z]{3,9})[\s\-]+(\d{1,2}),?[\s\-]+(\d{2,4})\b/);
     if (m) {
       const mo = MONTHS[m[1].toLowerCase()];
@@ -183,7 +178,6 @@
       }
     }
 
-    // Format: DD/MM/YYYY or DD-MM-YYYY or DD/MM/YY
     m = s.match(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})\b/);
     if (m) {
       const d = parseInt(m[1], 10);
@@ -194,7 +188,6 @@
       }
     }
 
-    // Format: YYYY-MM-DD
     m = s.match(/\b(20\d{2})-(\d{1,2})-(\d{1,2})\b/);
     if (m) {
       const y = parseInt(m[1], 10);
@@ -210,7 +203,6 @@
 
   function parseAmount(str) {
     if (!str) return null;
-    // Strip currency symbols and Dr/Cr labels
     const cleaned = str
       .replace(/₹|Rs\.?|INR/gi, '')
       .replace(/\b(Dr|Cr|Gave|Got|You Gave|You Got)\b/gi, '')
@@ -237,13 +229,21 @@
       .trim();
   }
 
+  function detectPartyRole(text, fileName) {
+    const combined = ((text || '') + ' ' + (fileName || '')).toLowerCase();
+    if (/\b(supplier|suppliers|vendor|purchase|wholesaler|distributor)\b/.test(combined)) {
+      return 'supplier';
+    }
+    return 'customer';
+  }
+
   function todayIso() {
     const d = new Date();
     return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
   }
 
   // --------------------------------------------------------------------------
-  // 3. PDF.js Visual Row Extractor (preserves X/Y column positions)
+  // 3. PDF.js Visual Row Extractor
   // --------------------------------------------------------------------------
   async function extractPdfRows(arrayBuffer) {
     const pdfjsLib = ensurePdfJs();
@@ -262,7 +262,6 @@
         }))
         .filter((it) => it.str.length > 0);
 
-      // Group items into visual rows by Y coordinate (tolerance 4.5pt)
       rawItems.sort((a, b) => b.y - a.y || a.x - b.x);
       const rows = [];
       for (const item of rawItems) {
@@ -284,7 +283,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // 4. Smart Khatabook PDF Parser (Single Statement / Daybook / Party Summary)
+  // 4. Smart Khatabook PDF Parser
   // --------------------------------------------------------------------------
   function isIgnoredRow(text) {
     const t = (text || '').toLowerCase();
@@ -302,7 +301,7 @@
       const lower = row.text.toLowerCase();
       const hasAmountHeader =
         /(debit|credit|you gave|you got|\bgave\b|\bgot\b|paid|received)/.test(lower);
-      const hasDateOrName = /(date|name|customer|party|particular|detail)/.test(lower);
+      const hasDateOrName = /(date|name|customer|party|supplier|particular|detail)/.test(lower);
 
       if (hasAmountHeader && hasDateOrName) {
         const cols = {};
@@ -310,13 +309,12 @@
           const s = it.str.toLowerCase();
           const cx = it.x + it.w / 2;
           if (!cols.date && /\bdate\b/.test(s)) cols.date = cx;
-          else if (!cols.party && /(customer|party|name)/.test(s) && !/business/.test(s)) cols.party = cx;
+          else if (!cols.party && /(customer|party|supplier|name)/.test(s) && !/business/.test(s)) cols.party = cx;
           else if (!cols.details && /(detail|note|remark|description|particular|entry)/.test(s)) cols.details = cx;
           else if (!cols.gave && /(gave|debit|paid|\bdr\b|\bout\b)/.test(s)) cols.gave = cx;
           else if (!cols.got && /(got|credit|received|\bcr\b|\bin\b)/.test(s)) cols.got = cx;
           else if (!cols.balance && /(balance|\bbal\b|net)/.test(s)) cols.balance = cx;
         }
-        // Handle split two-word headers like "You" + "Gave" or "Debit" + "(-)"
         if (!cols.gave || !cols.got) {
           for (let j = 0; j < row.items.length; j++) {
             const pair = (row.items[j].str + ' ' + (row.items[j + 1]?.str || '')).toLowerCase();
@@ -350,10 +348,11 @@
     let partyName = '';
     let phone = '';
     const topRows = firstPageRows.slice(0, headerIdx > 0 ? headerIdx : 12);
+    const headerBlob = topRows.map((r) => r.text).join(' ');
+    const role = detectPartyRole(headerBlob, fileName);
 
     for (const row of topRows) {
       const t = row.text;
-      // Explicit labels
       let m = t.match(/(?:customer|party|supplier)\s*name\s*[:\-]\s*(.+)/i);
       if (m && !partyName) partyName = cleanPartyName(m[1]);
 
@@ -366,11 +365,10 @@
       }
     }
 
-    // Fallback: look at filename like "Ramesh_Patel_Statement.pdf"
     if (!partyName && fileName) {
       const base = fileName
         .replace(/\.pdf$/i, '')
-        .replace(/khatabook|statement|report|ledger|account|transactions|daybook/gi, '')
+        .replace(/khatabook|statement|report|ledger|account|transactions|daybook|customer|supplier/gi, '')
         .replace(/[_\-]+/g, ' ')
         .replace(/\d{2,8}/g, '')
         .replace(/\s+/g, ' ')
@@ -378,7 +376,7 @@
       if (base.length >= 2) partyName = base;
     }
 
-    return { partyName: partyName || 'Imported Customer', phone };
+    return { partyName: partyName || 'Imported Party', phone, role };
   }
 
   function parseKhatabookPages(pages, fileName) {
@@ -401,8 +399,6 @@
     for (let i = startIdx; i < allRows.length; i++) {
       const row = allRows[i];
       if (isIgnoredRow(row.text)) continue;
-
-      // Skip repeated table header rows on page 2+
       if (/(you gave|debit).*(you got|credit)/i.test(row.text)) continue;
 
       if (cols) {
@@ -421,6 +417,11 @@
         const balText = buckets.balance.join(' ');
         const balAmt = parseAmount(balText);
         const parsedDate = parseDateStr(dateText) || parseDateStr(row.text);
+        const rowRole = /\bsupplier\b/i.test(row.text)
+          ? 'supplier'
+          : /\bcustomer\b/i.test(row.text)
+          ? 'customer'
+          : headerInfo.role;
 
         if (mode === 'party_summary') {
           if (partyText && (gaveAmt || gotAmt || balAmt)) {
@@ -429,6 +430,7 @@
               records.push({
                 partyName: partyText,
                 phone: phoneInRow,
+                role: rowRole,
                 date: todayIso(),
                 type: 'gave',
                 amount: gaveAmt,
@@ -440,6 +442,7 @@
               records.push({
                 partyName: partyText,
                 phone: phoneInRow,
+                role: rowRole,
                 date: todayIso(),
                 type: 'got',
                 amount: gotAmt,
@@ -452,6 +455,7 @@
               records.push({
                 partyName: partyText,
                 phone: phoneInRow,
+                role: rowRole,
                 date: todayIso(),
                 type: isGot ? 'got' : 'gave',
                 amount: balAmt,
@@ -463,13 +467,13 @@
           continue;
         }
 
-        // Single-party or All-transactions row
         if (parsedDate && (gaveAmt || gotAmt)) {
           const pName = mode === 'all_transactions' ? (partyText || headerInfo.partyName) : headerInfo.partyName;
           const pPhone = mode === 'all_transactions' ? extractPhone(row.text) : headerInfo.phone;
           const rec = {
             partyName: pName,
             phone: pPhone,
+            role: rowRole,
             date: parsedDate,
             type: gaveAmt ? 'gave' : 'got',
             amount: gaveAmt || gotAmt,
@@ -479,7 +483,6 @@
           records.push(rec);
           lastRecord = rec;
         } else if (!parsedDate && !gaveAmt && !gotAmt && lastRecord && detailText && detailText.length < 120) {
-          // Wrapped note continuation from previous row
           if (!/^\d{1,2}:\d{2}\s*(am|pm)?$/i.test(detailText)) {
             lastRecord.note =
               lastRecord.note === 'Khatabook PDF Import'
@@ -488,18 +491,15 @@
           }
         }
       } else {
-        // Fallback parser when no standard header row is found
         const parsedDate = parseDateStr(row.text);
         if (!parsedDate) continue;
         const amounts = [];
         for (const it of row.items) {
           const amt = parseAmount(it.str);
-          if (amt) amounts.push({ amt, x: it.x, raw: it.str });
+          if (amt) amounts.push({ amt, x: it.x });
         }
         if (amounts.length === 0) continue;
 
-        // If 2+ amounts, rightmost is usually running balance
-        const txItem = amounts.length >= 2 ? amounts[0] : amounts[0];
         const lowerRow = row.text.toLowerCase();
         const isGot = /\b(got|credit|cr|received|payment received|upi received)\b/.test(lowerRow);
         const noteClean = row.text
@@ -511,9 +511,10 @@
         records.push({
           partyName: headerInfo.partyName,
           phone: headerInfo.phone,
+          role: headerInfo.role,
           date: parsedDate,
           type: isGot ? 'got' : 'gave',
-          amount: txItem.amt,
+          amount: amounts[0].amt,
           note: noteClean || 'Khatabook PDF Import',
           selected: true,
         });
@@ -523,8 +524,7 @@
     return { mode, headerInfo, records };
   }
 
-  // Fallback parser for pasted text lines
-  function parsePastedText(text, fallbackPartyName) {
+  function parsePastedText(text, fallbackPartyName, fallbackRole) {
     const lines = (text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
     const records = [];
     for (const line of lines) {
@@ -541,8 +541,9 @@
         .replace(/\s+/g, ' ')
         .trim();
       records.push({
-        partyName: fallbackPartyName || 'Imported Customer',
+        partyName: fallbackPartyName || 'Imported Party',
         phone: '',
+        role: fallbackRole || 'customer',
         date: d,
         type: isGot ? 'got' : 'gave',
         amount: nums[0],
@@ -554,7 +555,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // 5. Sync & Merge Engine (with duplicate detection + undo snapshot)
+  // 5. Auto-Sync & Merge Engine (creates parties + records entries automatically)
   // --------------------------------------------------------------------------
   function loadAppState() {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -597,45 +598,46 @@
     return set;
   }
 
-  function syncRecordsToStorage(records, accountRole) {
+  function syncRecordsToStorage(records, overrideRole) {
     const rawStr = localStorage.getItem(STORAGE_KEY);
-    let state = loadAppState();
+    const state = loadAppState();
     if (!state || !Array.isArray(state.firms) || state.firms.length === 0) {
-      throw new Error('Please open SB KHATA and create/login to a firm first before syncing.');
+      throw new Error('Please open SB KHATA and log in to a firm first before syncing.');
     }
 
-    // Save backup for 1-tap Undo
     if (rawStr) localStorage.setItem(UNDO_KEY, rawStr);
 
     const schema = detectSchema(state);
     const firm = state.firms.find((f) => f.id === state.activeFirmId) || state.firms[0];
-
-    const targetListKey =
-      schema.hasSeparateSuppliers && accountRole === 'supplier'
-        ? schema.supplierArrayKey
-        : schema.partyArrayKey;
-
-    if (!Array.isArray(firm[targetListKey])) firm[targetListKey] = [];
-    const partyList = firm[targetListKey];
     const dupSet = getExistingDuplicateSet(state, schema);
 
-    let addedParties = 0;
+    let addedCustomers = 0;
+    let addedSuppliers = 0;
     let addedEntries = 0;
     let skippedDuplicates = 0;
 
     for (const rec of records) {
       if (!rec.selected || !rec.amount || rec.amount <= 0) continue;
-      const pName = (rec.partyName || 'Imported Customer').trim();
+      const pName = (rec.partyName || 'Imported Party').trim();
+      const role = overrideRole && overrideRole !== 'auto' ? overrideRole : (rec.role || 'customer');
       const dupKey = makeDuplicateKey(pName, rec.date, rec.amount, rec.type);
+
       if (dupSet.has(dupKey)) {
         skippedDuplicates++;
         continue;
       }
 
-      // Find existing party by phone or case-insensitive name
+      const targetListKey =
+        schema.hasSeparateSuppliers && role === 'supplier'
+          ? schema.supplierArrayKey
+          : schema.partyArrayKey;
+
+      if (!Array.isArray(firm[targetListKey])) firm[targetListKey] = [];
+      const partyList = firm[targetListKey];
+
       let party = partyList.find((p) => {
         const pRole = p[schema.partyRoleKey] || p.type || p.role || p.partyType;
-        const sameRole = schema.hasSeparateSuppliers || !pRole || pRole === accountRole;
+        const sameRole = schema.hasSeparateSuppliers || !pRole || pRole === role;
         if (!sameRole) return false;
         if (rec.phone && p.phone && p.phone.replace(/\D/g, '').endsWith(rec.phone)) return true;
         return (p.name || '').trim().toLowerCase() === pName.toLowerCase();
@@ -649,14 +651,15 @@
           createdAt: new Date().toISOString(),
         };
         if (!schema.hasSeparateSuppliers) {
-          party[schema.partyRoleKey] = accountRole;
-          party.type = accountRole;
-          party.role = accountRole;
-          party.partyType = accountRole;
+          party[schema.partyRoleKey] = role;
+          party.type = role;
+          party.role = role;
+          party.partyType = role;
         }
         party[schema.txArrayKey] = [];
         partyList.push(party);
-        addedParties++;
+        if (role === 'supplier') addedSuppliers++;
+        else addedCustomers++;
       }
 
       if (!Array.isArray(party[schema.txArrayKey])) party[schema.txArrayKey] = [];
@@ -676,7 +679,7 @@
     }
 
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    return { addedParties, addedEntries, skippedDuplicates };
+    return { addedCustomers, addedSuppliers, addedEntries, skippedDuplicates };
   }
 
   function undoLastSync() {
@@ -688,13 +691,9 @@
   }
 
   // --------------------------------------------------------------------------
-  // 6. Floating Entry Button & Interactive Review Modal (mounted outside #app)
+  // 6. Floating Button & Auto-Sync Modal
   // --------------------------------------------------------------------------
-  let parsedState = {
-    mode: 'single_party',
-    records: [],
-    dupSet: new Set(),
-  };
+  let parsedState = { mode: 'single_party', records: [], dupSet: new Set() };
 
   function formatINR(n) {
     return '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
@@ -732,7 +731,6 @@
         display: none;
         align-items: flex-end;
         justify-content: center;
-        padding: 0;
       }
       #kbPdfModal.open { display: flex; }
       #kbPdfCard {
@@ -753,7 +751,7 @@
     const btn = document.createElement('button');
     btn.id = 'kbPdfSyncBtn';
     btn.type = 'button';
-    btn.innerHTML = '<span>📄</span><span>Sync Khatabook PDF</span>';
+    btn.innerHTML = '<span>📄</span><span>Auto-Sync PDF</span>';
     btn.onclick = openModal;
     document.body.appendChild(btn);
 
@@ -763,19 +761,30 @@
       <div id="kbPdfCard">
         <div style="padding:14px 16px;background:#0b4ea2;color:#fff;display:flex;align-items:center;justify-content:space-between;">
           <div>
-            <div style="font-size:15px;font-weight:800;">Sync Khatabook PDF</div>
-            <div style="font-size:11px;opacity:0.88;">Import past records offline (Single Party / All Transactions)</div>
+            <div style="font-size:15px;font-weight:800;">Auto-Sync Khatabook PDF</div>
+            <div style="font-size:11px;opacity:0.88;">Automatically adds parties & past entries from 1 or more PDFs</div>
           </div>
           <button id="kbPdfClose" type="button" style="background:rgba(255,255,255,0.2);color:#fff;border:none;border-radius:999px;width:30px;height:30px;font-size:16px;font-weight:700;cursor:pointer;">✕</button>
         </div>
 
         <div style="padding:12px 16px;overflow-y:auto;flex:1;">
-          <!-- Step 1: File Picker -->
-          <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;">
-            <label for="kbPdfFileInput" style="flex:1;text-align:center;background:#eff6ff;border:2px dashed #0b4ea2;color:#0b4ea2;padding:12px 10px;border-radius:12px;font-size:13px;font-weight:700;cursor:pointer;">
-              📂 Select Khatabook PDF File
+          <div style="display:flex;gap:8px;margin-bottom:10px;">
+            <label for="kbPdfFileInput" style="flex:1;text-align:center;background:#eff6ff;border:2px dashed #0b4ea2;color:#0b4ea2;padding:14px 10px;border-radius:12px;font-size:13px;font-weight:800;cursor:pointer;">
+              📂 Select Khatabook PDF(s) to Auto-Sync
             </label>
-            <input id="kbPdfFileInput" type="file" accept="application/pdf,.pdf" style="display:none;" />
+            <input id="kbPdfFileInput" type="file" accept="application/pdf,.pdf" multiple style="display:none;" />
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;background:#f8fafc;padding:8px 10px;border-radius:10px;font-size:12px;">
+            <label style="display:flex;align-items:center;gap:6px;font-weight:700;cursor:pointer;">
+              <input id="kbAutoModeChk" type="checkbox" checked />
+              Auto-record immediately
+            </label>
+            <select id="kbPdfRole" style="border:1px solid #cbd5e1;border-radius:8px;padding:4px 6px;font-size:11px;font-weight:700;background:#fff;">
+              <option value="auto">Auto (Customer/Supplier)</option>
+              <option value="customer">Force Customer</option>
+              <option value="supplier">Force Supplier</option>
+            </select>
           </div>
 
           <div id="kbPdfUndoWrap" style="display:none;margin-bottom:10px;">
@@ -786,31 +795,16 @@
 
           <div id="kbPdfStatus" style="font-size:12px;color:#475569;margin-bottom:10px;"></div>
 
-          <!-- Step 2: Review & Edit Controls -->
           <div id="kbPdfReview" style="display:none;">
-            <div style="display:flex;gap:8px;margin-bottom:10px;">
-              <select id="kbPdfRole" style="flex:1;border:1px solid #cbd5e1;border-radius:10px;padding:8px;font-size:12px;font-weight:600;background:#fff;">
-                <option value="customer">Import as Customer</option>
-                <option value="supplier">Import as Supplier</option>
-              </select>
-              <span id="kbPdfModeBadge" style="background:#f1f5f9;color:#334155;border-radius:10px;padding:8px 10px;font-size:11px;font-weight:700;white-space:nowrap;"></span>
-            </div>
-
-            <div id="kbSinglePartyFields" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
-              <input id="kbPartyNameInput" type="text" placeholder="Party Name" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;font-size:12px;" />
-              <input id="kbPartyPhoneInput" type="tel" maxlength="10" placeholder="Phone (optional)" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;font-size:12px;" />
-            </div>
-
             <div id="kbPdfTotals" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:10px;text-align:center;"></div>
-
-            <div id="kbPdfRows" style="border:1px solid #e2e8f0;border-radius:12px;max-height:240px;overflow-y:auto;"></div>
+            <div id="kbPdfRows" style="border:1px solid #e2e8f0;border-radius:12px;max-height:220px;overflow-y:auto;"></div>
           </div>
 
-          <!-- Optional Paste Fallback -->
-          <details style="margin-top:12px;font-size:12px;color:#64748b;">
-            <summary style="cursor:pointer;font-weight:600;">Scanned or custom PDF? Paste text lines instead</summary>
-            <textarea id="kbPasteText" rows="4" placeholder="Paste lines like: 10 Dec 2024 Bill #12 1500 Gave" style="width:100%;margin-top:6px;border:1px solid #cbd5e1;border-radius:10px;padding:8px;font-size:12px;"></textarea>
-            <button id="kbParsePasteBtn" type="button" style="margin-top:6px;background:#334155;color:#fff;border:none;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;">Parse Pasted Lines</button>
+          <details style="margin-top:10px;font-size:12px;color:#64748b;">
+            <summary style="cursor:pointer;font-weight:600;">Scanned PDF? Paste text lines instead</summary>
+            <input id="kbPasteParty" type="text" placeholder="Party Name" style="width:100%;margin-top:6px;border:1px solid #cbd5e1;border-radius:8px;padding:7px;font-size:12px;" />
+            <textarea id="kbPasteText" rows="3" placeholder="Paste lines like: 10 Dec 2024 Bill #12 1500 Gave" style="width:100%;margin-top:6px;border:1px solid #cbd5e1;border-radius:8px;padding:7px;font-size:12px;"></textarea>
+            <button id="kbParsePasteBtn" type="button" style="margin-top:6px;background:#0b4ea2;color:#fff;border:none;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;">Auto-Sync Pasted Lines</button>
           </details>
         </div>
 
@@ -828,33 +822,22 @@
       if (e.target === modal) closeModal();
     });
 
-    document.getElementById('kbPdfFileInput').addEventListener('change', handleFileSelect);
-    document.getElementById('kbPartyNameInput').addEventListener('input', (e) => {
-      if (parsedState.mode === 'single_party') {
-        parsedState.records.forEach((r) => (r.partyName = e.target.value));
-        renderPreview();
-      }
-    });
-    document.getElementById('kbPartyPhoneInput').addEventListener('input', (e) => {
-      if (parsedState.mode === 'single_party') {
-        parsedState.records.forEach((r) => (r.phone = e.target.value.replace(/\D/g, '').slice(0, 10)));
-      }
-    });
+    document.getElementById('kbPdfFileInput').addEventListener('change', handleFilesSelect);
 
     document.getElementById('kbParsePasteBtn').onclick = () => {
       const txt = document.getElementById('kbPasteText').value;
-      const pName = document.getElementById('kbPartyNameInput').value || 'Imported Customer';
-      const recs = parsePastedText(txt, pName);
+      const pName = document.getElementById('kbPasteParty').value.trim() || 'Imported Party';
+      const roleVal = document.getElementById('kbPdfRole').value;
+      const recs = parsePastedText(txt, pName, roleVal === 'supplier' ? 'supplier' : 'customer');
       if (recs.length === 0) {
-        setStatus('No dated entries found in pasted text. Include a date and amount on each line.', true);
+        setStatus('No dated entries found in pasted text.', true);
         return;
       }
-      const state = loadAppState();
-      const schema = detectSchema(state);
-      parsedState = { mode: 'single_party', records: recs, dupSet: getExistingDuplicateSet(state, schema) };
-      document.getElementById('kbPartyNameInput').value = pName;
-      setStatus(`Parsed ${recs.length} entries from text.`, false);
-      renderPreview();
+      const res = syncRecordsToStorage(recs, roleVal);
+      alert(
+        `Auto-Sync Complete!\n• Customers added: ${res.addedCustomers}\n• Suppliers added: ${res.addedSuppliers}\n• Entries recorded: ${res.addedEntries}\n• Duplicates skipped: ${res.skippedDuplicates}`
+      );
+      location.reload();
     };
 
     document.getElementById('kbConfirmSyncBtn').onclick = () => {
@@ -862,7 +845,7 @@
         const role = document.getElementById('kbPdfRole').value;
         const res = syncRecordsToStorage(parsedState.records, role);
         alert(
-          `Sync Complete!\n• New entries added: ${res.addedEntries}\n• New parties created: ${res.addedParties}\n• Duplicates skipped: ${res.skippedDuplicates}`
+          `Sync Complete!\n• Customers added: ${res.addedCustomers}\n• Suppliers added: ${res.addedSuppliers}\n• Entries recorded: ${res.addedEntries}\n• Duplicates skipped: ${res.skippedDuplicates}`
         );
         location.reload();
       } catch (err) {
@@ -871,7 +854,7 @@
     };
 
     document.getElementById('kbPdfUndoBtn').onclick = () => {
-      if (confirm('Restore your ledger to the exact state before the last Khatabook PDF sync?')) {
+      if (confirm('Restore your ledger to the exact state before the last PDF sync?')) {
         if (undoLastSync()) location.reload();
       }
     };
@@ -892,33 +875,47 @@
     el.style.color = isErr ? '#dc2626' : '#0f766e';
   }
 
-  async function handleFileSelect(e) {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    setStatus(`Reading "${file.name}"...`, false);
+  async function handleFilesSelect(e) {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    setStatus(`Reading ${files.length} PDF file(s)...`, false);
     document.getElementById('kbPdfReview').style.display = 'none';
     document.getElementById('kbPdfFooter').style.display = 'none';
 
     try {
-      const buf = await file.arrayBuffer();
-      const pages = await extractPdfRows(buf);
-      const parsed = parseKhatabookPages(pages, file.name);
-      const state = loadAppState();
-      const schema = detectSchema(state);
-      const dupSet = getExistingDuplicateSet(state, schema);
+      const allRecords = [];
+      for (const file of files) {
+        const buf = await file.arrayBuffer();
+        const pages = await extractPdfRows(buf);
+        const parsed = parseKhatabookPages(pages, file.name);
+        allRecords.push(...parsed.records);
+      }
 
-      if (parsed.records.length === 0) {
+      if (allRecords.length === 0) {
         setStatus(
-          'Could not detect transaction rows automatically. If this PDF is a scanned image, use the "Paste text lines" box below.',
+          'Could not detect transaction rows in the PDF. If it is a scanned image PDF, use "Paste text lines" below.',
           true
         );
         return;
       }
 
-      parsedState = { mode: parsed.mode, records: parsed.records, dupSet };
-      document.getElementById('kbPartyNameInput').value = parsed.headerInfo.partyName || '';
-      document.getElementById('kbPartyPhoneInput').value = parsed.headerInfo.phone || '';
-      setStatus(`Found ${parsed.records.length} record(s) across ${pages.length} page(s). Review below before syncing.`, false);
+      const autoImmediate = document.getElementById('kbAutoModeChk').checked;
+      const roleOverride = document.getElementById('kbPdfRole').value;
+
+      if (autoImmediate) {
+        const res = syncRecordsToStorage(allRecords, roleOverride);
+        alert(
+          `Auto-Sync Complete!\n• Customers added: ${res.addedCustomers}\n• Suppliers added: ${res.addedSuppliers}\n• Entries recorded: ${res.addedEntries}\n• Duplicates skipped: ${res.skippedDuplicates}`
+        );
+        location.reload();
+        return;
+      }
+
+      const state = loadAppState();
+      const schema = detectSchema(state);
+      parsedState = { mode: 'multi', records: allRecords, dupSet: getExistingDuplicateSet(state, schema) };
+      setStatus(`Found ${allRecords.length} record(s) from ${files.length} PDF(s).`, false);
       renderPreview();
     } catch (err) {
       setStatus('Error reading PDF: ' + (err.message || err), true);
@@ -930,20 +927,11 @@
   function renderPreview() {
     const review = document.getElementById('kbPdfReview');
     const footer = document.getElementById('kbPdfFooter');
-    const singleFields = document.getElementById('kbSinglePartyFields');
-    const badge = document.getElementById('kbPdfModeBadge');
     const totals = document.getElementById('kbPdfTotals');
     const rowsEl = document.getElementById('kbPdfRows');
 
     review.style.display = 'block';
     footer.style.display = 'block';
-    singleFields.style.display = parsedState.mode === 'single_party' ? 'grid' : 'none';
-    badge.textContent =
-      parsedState.mode === 'all_transactions'
-        ? 'All Transactions'
-        : parsedState.mode === 'party_summary'
-        ? 'Party Summary'
-        : 'Single Party';
 
     let gaveSum = 0;
     let gotSum = 0;
@@ -989,7 +977,7 @@
             <input type="checkbox" data-idx="${idx}" class="kbRowChk" ${r.selected && !r._isDup ? 'checked' : ''} ${r._isDup ? 'disabled' : ''} />
             <div style="flex:1;min-width:0;">
               <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                ${r.partyName} ${r._isDup ? '<span style="font-size:10px;background:#e2e8f0;padding:1px 5px;border-radius:4px;">Already synced</span>' : ''}
+                ${r.partyName} <span style="font-size:10px;color:#64748b;">(${r.role})</span>
               </div>
               <div style="font-size:11px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
                 ${r.date} • ${r.note}
@@ -1005,8 +993,7 @@
 
     rowsEl.querySelectorAll('.kbRowChk').forEach((chk) => {
       chk.addEventListener('change', (e) => {
-        const i = Number(e.target.dataset.idx);
-        parsedState.records[i].selected = e.target.checked;
+        parsedState.records[Number(e.target.dataset.idx)].selected = e.target.checked;
         renderPreview();
       });
     });
