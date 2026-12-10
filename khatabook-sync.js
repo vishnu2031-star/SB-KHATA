@@ -1,8 +1,10 @@
 /* ============================================================================
- * SB KHATA — Automatic Khatabook PDF Sync (khatabook-sync.js v4)
- * 1-Tap Auto-Sync: Select 1 or multiple Khatabook PDFs and SB KHATA
- * automatically detects Customer vs Supplier, creates missing parties,
- * records all past entries with original dates, skips duplicates, and refreshes.
+ * SB KHATA — Automatic Khatabook PDF Sync (khatabook-sync.js v5)
+ * Fixes:
+ *  - Accurate Indian/Khatabook date parsing (never mistakes "02 boys" or "10,000" for a year)
+ *  - Column-aware amount extraction (only reads right-side Debit/Credit columns, never note numbers)
+ *  - Accurate party name detection (ignores generic "khata"/"khatabook" header text)
+ *  - Exact SB KHATA schema detection (parties/customers, transactions/entries, gave/got)
  * ============================================================================ */
 (function () {
   'use strict';
@@ -35,11 +37,16 @@
     }
   }
 
+  function countMatches(str, regex) {
+    const m = str.match(regex);
+    return m ? m.length : 0;
+  }
+
   function detectSchema(rawData) {
     const src = getInlineScriptSource();
     const schema = {
       hasSeparateSuppliers: false,
-      partyArrayKey: 'customers',
+      partyArrayKey: 'parties',
       supplierArrayKey: 'suppliers',
       partyRoleKey: 'type',
       txArrayKey: 'transactions',
@@ -61,65 +68,46 @@
       if (Array.isArray(sampleFirm.suppliers)) {
         schema.hasSeparateSuppliers = true;
       }
-      if (Array.isArray(sampleFirm.parties) && !Array.isArray(sampleFirm.customers)) {
+      if (Array.isArray(sampleFirm.parties)) {
         schema.partyArrayKey = 'parties';
+      } else if (Array.isArray(sampleFirm.customers)) {
+        schema.partyArrayKey = 'customers';
       }
+
       const list = sampleFirm[schema.partyArrayKey] || [];
       const sampleParty = list.find((p) => p && typeof p === 'object');
       if (sampleParty) {
         if ('partyType' in sampleParty) schema.partyRoleKey = 'partyType';
-        else if ('type' in sampleParty && (sampleParty.type === 'customer' || sampleParty.type === 'supplier')) {
-          schema.partyRoleKey = 'type';
-        } else if ('role' in sampleParty) {
-          schema.partyRoleKey = 'role';
-        }
+        else if ('type' in sampleParty) schema.partyRoleKey = 'type';
+        else if ('role' in sampleParty) schema.partyRoleKey = 'role';
 
-        if (Array.isArray(sampleParty.entries)) schema.txArrayKey = 'entries';
-        else if (Array.isArray(sampleParty.txns)) schema.txArrayKey = 'txns';
-        else if (Array.isArray(sampleParty.transactions)) schema.txArrayKey = 'transactions';
-
-        const sampleTx = (sampleParty[schema.txArrayKey] || []).find((t) => t && typeof t === 'object');
-        if (sampleTx) {
-          if (sampleTx.type === 'give' || sampleTx.type === 'get') {
-            schema.gaveValue = 'give';
-            schema.gotValue = 'get';
-          } else if (sampleTx.type === 'debit' || sampleTx.type === 'credit') {
-            schema.gaveValue = 'debit';
-            schema.gotValue = 'credit';
-          }
-          if ('details' in sampleTx && !('note' in sampleTx)) schema.noteKey = 'details';
-          else if ('desc' in sampleTx && !('note' in sampleTx)) schema.noteKey = 'desc';
+        if (Array.isArray(sampleParty.entries) && !Array.isArray(sampleParty.transactions)) {
+          schema.txArrayKey = 'entries';
+        } else if (Array.isArray(sampleParty.txns) && !Array.isArray(sampleParty.transactions)) {
+          schema.txArrayKey = 'txns';
         }
       }
     }
 
     if (src) {
-      if (!sampleFirm || !(sampleFirm[schema.partyArrayKey] || []).length) {
-        if (/suppliers\s*:\s*\[/.test(src)) {
-          schema.hasSeparateSuppliers = true;
-        }
-        if (/\.partyType\b|partyType\s*[:=]/.test(src)) {
-          schema.partyRoleKey = 'partyType';
-        } else if (/\.type\s*===?\s*['"](customer|supplier)['"]|type\s*:\s*['"](customer|supplier)['"]/.test(src)) {
-          schema.partyRoleKey = 'type';
-        } else if (/\.role\s*===?\s*['"](customer|supplier)['"]|role\s*:\s*['"](customer|supplier)['"]/.test(src)) {
-          schema.partyRoleKey = 'role';
-        }
+      const cleanSrc = src.replace(/Object\.entries\b/g, '');
+      const cEntries = countMatches(cleanSrc, /\.entries\b/g);
+      const cTx = countMatches(cleanSrc, /\.transactions\b/g);
+      const cTxns = countMatches(cleanSrc, /\.txns\b/g);
 
-        const cleanSrc = src.replace(/Object\.entries\b/g, '');
-        if (/\.entries\b/.test(cleanSrc) && !/\.transactions\b/.test(cleanSrc)) {
-          schema.txArrayKey = 'entries';
-        } else if (/\.txns\b/.test(cleanSrc) && !/\.transactions\b/.test(cleanSrc)) {
-          schema.txArrayKey = 'txns';
-        }
+      if (cEntries > cTx && cEntries > cTxns) schema.txArrayKey = 'entries';
+      else if (cTxns > cTx && cTxns > cEntries) schema.txArrayKey = 'txns';
+      else if (cTx > 0) schema.txArrayKey = 'transactions';
 
-        if (/===?\s*['"]give['"]|:\s*['"]give['"]/.test(src) && !/===?\s*['"]gave['"]|:\s*['"]gave['"]/.test(src)) {
-          schema.gaveValue = 'give';
-          schema.gotValue = 'get';
-        } else if (/===?\s*['"]debit['"]|:\s*['"]debit['"]/.test(src) && !/===?\s*['"]gave['"]|:\s*['"]gave['"]/.test(src)) {
-          schema.gaveValue = 'debit';
-          schema.gotValue = 'credit';
-        }
+      const cGive = countMatches(src, /===?\s*['"]give['"]|:\s*['"]give['"]/g);
+      const cGave = countMatches(src, /===?\s*['"]gave['"]|:\s*['"]gave['"]/g);
+      const cDebit = countMatches(src, /===?\s*['"]debit['"]|:\s*['"]debit['"]/g);
+      if (cGive > cGave && cGive >= cDebit) {
+        schema.gaveValue = 'give';
+        schema.gotValue = 'get';
+      } else if (cDebit > cGave && cDebit > cGive) {
+        schema.gaveValue = 'debit';
+        schema.gotValue = 'credit';
       }
     }
 
@@ -127,7 +115,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // 2. Date, Amount, Phone & Role Parsers
+  // 2. Strict Date, Amount, Phone & Party Name Parsers
   // --------------------------------------------------------------------------
   const MONTHS = {
     jan: 1, january: 1,
@@ -150,51 +138,76 @@
 
   function normalizeYear(y) {
     const num = parseInt(y, 10);
-    if (num < 100) return num >= 70 ? 1900 + num : 2000 + num;
-    return num;
+    if (num < 100) {
+      // Only accept realistic recent Khatabook years (2018-2035) for 2-digit years
+      if (num >= 18 && num <= 35) return 2000 + num;
+      return null;
+    }
+    if (num >= 2015 && num <= 2035) return num;
+    return null;
   }
 
-  function parseDateStr(str) {
+  function parseDateStr(str, defaultYear) {
     if (!str) return null;
     const s = str.replace(/\s+/g, ' ').trim();
+    const fallbackYr = defaultYear || new Date().getFullYear();
 
-    let m = s.match(/\b(\d{1,2})[\s\-\/]+([A-Za-z]{3,9}),?[\s\-\/]+(\d{2,4})\b/);
+    // 1. DD Mon YYYY (4-digit year) e.g., 10 Dec 2024
+    let m = s.match(/\b(\d{1,2})[\s\-\/]+([A-Za-z]{3,9}),?[\s\-\/]+(20\d{2})\b/);
     if (m) {
       const d = parseInt(m[1], 10);
       const mo = MONTHS[m[2].toLowerCase()];
       const y = normalizeYear(m[3]);
-      if (mo && d >= 1 && d <= 31 && y >= 2000 && y <= 2100) {
-        return `${y}-${pad2(mo)}-${pad2(d)}`;
-      }
+      if (mo && y && d >= 1 && d <= 31) return `${y}-${pad2(mo)}-${pad2(d)}`;
     }
 
-    m = s.match(/\b([A-Za-z]{3,9})[\s\-]+(\d{1,2}),?[\s\-]+(\d{2,4})\b/);
+    // 2. DD Mon YY (strictly 2-digit year 18-35, NOT followed by comma or digits like "10,000")
+    m = s.match(/\b(\d{1,2})[\s\-\/]+([A-Za-z]{3,9}),?[\s\-\/]+(\d{2})(?![,\d])\b/);
+    if (m) {
+      const d = parseInt(m[1], 10);
+      const mo = MONTHS[m[2].toLowerCase()];
+      const y = normalizeYear(m[3]);
+      if (mo && y && d >= 1 && d <= 31) return `${y}-${pad2(mo)}-${pad2(d)}`;
+    }
+
+    // 3. Mon DD, YYYY
+    m = s.match(/\b([A-Za-z]{3,9})[\s\-]+(\d{1,2}),?[\s\-]+(20\d{2})\b/);
     if (m) {
       const mo = MONTHS[m[1].toLowerCase()];
       const d = parseInt(m[2], 10);
       const y = normalizeYear(m[3]);
-      if (mo && d >= 1 && d <= 31 && y >= 2000 && y <= 2100) {
-        return `${y}-${pad2(mo)}-${pad2(d)}`;
-      }
+      if (mo && y && d >= 1 && d <= 31) return `${y}-${pad2(mo)}-${pad2(d)}`;
     }
 
+    // 4. DD/MM/YYYY or DD-MM-YYYY or DD/MM/YY (valid year 18-35)
     m = s.match(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})\b/);
     if (m) {
       const d = parseInt(m[1], 10);
       const mo = parseInt(m[2], 10);
       const y = normalizeYear(m[3]);
-      if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && y >= 2000 && y <= 2100) {
+      if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && y) {
         return `${y}-${pad2(mo)}-${pad2(d)}`;
       }
     }
 
+    // 5. YYYY-MM-DD
     m = s.match(/\b(20\d{2})-(\d{1,2})-(\d{1,2})\b/);
     if (m) {
-      const y = parseInt(m[1], 10);
+      const y = normalizeYear(m[1]);
       const mo = parseInt(m[2], 10);
       const d = parseInt(m[3], 10);
-      if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+      if (y && mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
         return `${y}-${pad2(mo)}-${pad2(d)}`;
+      }
+    }
+
+    // 6. DD Mon without year (e.g., "31 Oct" or "13 Nov") -> use report year
+    m = s.match(/\b(\d{1,2})[\s\-]+([A-Za-z]{3,9})\b/);
+    if (m) {
+      const d = parseInt(m[1], 10);
+      const mo = MONTHS[m[2].toLowerCase()];
+      if (mo && d >= 1 && d <= 31) {
+        return `${fallbackYr}-${pad2(mo)}-${pad2(d)}`;
       }
     }
 
@@ -222,11 +235,16 @@
   }
 
   function cleanPartyName(name) {
-    return (name || '')
+    const cleaned = (name || '')
       .replace(/(?:\+91[\s\-]?)?[6-9]\d{9}/g, '')
       .replace(/^(customer|party|supplier|name|statement of|account statement)\s*[:\-]?\s*/i, '')
       .replace(/\s+/g, ' ')
       .trim();
+    // Reject generic Khatabook labels as party names
+    if (/^(khata|khatabook|statement|report|ledger|account|transactions|daybook|summary|pdf)$/i.test(cleaned)) {
+      return '';
+    }
+    return cleaned;
   }
 
   function detectPartyRole(text, fileName) {
@@ -235,6 +253,16 @@
       return 'supplier';
     }
     return 'customer';
+  }
+
+  function detectReportYear(rows) {
+    for (const r of rows.slice(0, 20)) {
+      const m4 = r.text.match(/\b(202\d|203\d)\b/);
+      if (m4) return parseInt(m4[1], 10);
+      const m2 = r.text.match(/\b\d{1,2}[\/\-]\d{1,2}[\/\-](2\d|3\d)\b/);
+      if (m2) return 2000 + parseInt(m2[1], 10);
+    }
+    return new Date().getFullYear();
   }
 
   function todayIso() {
@@ -252,6 +280,7 @@
 
     for (let p = 1; p <= pdf.numPages; p++) {
       const page = await pdf.getPage(p);
+      const viewport = page.getViewport({ scale: 1.0 });
       const textContent = await page.getTextContent();
       const rawItems = textContent.items
         .map((item) => ({
@@ -267,7 +296,7 @@
       for (const item of rawItems) {
         let row = rows.find((r) => Math.abs(r.y - item.y) <= 4.5);
         if (!row) {
-          row = { y: item.y, page: p, items: [] };
+          row = { y: item.y, page: p, pageWidth: viewport.width || 595, items: [] };
           rows.push(row);
         }
         row.items.push(item);
@@ -276,7 +305,7 @@
         row.items.sort((a, b) => a.x - b.x);
         row.text = row.items.map((i) => i.str).join(' ').replace(/\s+/g, ' ').trim();
       }
-      allPages.push({ page: p, rows });
+      allPages.push({ page: p, width: viewport.width || 595, rows });
     }
 
     return allPages;
@@ -368,7 +397,7 @@
     if (!partyName && fileName) {
       const base = fileName
         .replace(/\.pdf$/i, '')
-        .replace(/khatabook|statement|report|ledger|account|transactions|daybook|customer|supplier/gi, '')
+        .replace(/khatabook|khata|statement|report|ledger|account|transactions|daybook|customer|supplier/gi, '')
         .replace(/[_\-]+/g, ' ')
         .replace(/\d{2,8}/g, '')
         .replace(/\s+/g, ' ')
@@ -381,6 +410,7 @@
 
   function parseKhatabookPages(pages, fileName) {
     const allRows = pages.flatMap((p) => p.rows);
+    const reportYear = detectReportYear(allRows);
     const detected = detectColumnsFromHeader(allRows);
     const cols = detected ? detected.cols : null;
     const startIdx = detected ? detected.headerRowIndex + 1 : 0;
@@ -395,6 +425,7 @@
 
     const records = [];
     let lastRecord = null;
+    let activePartyName = headerInfo.partyName;
 
     for (let i = startIdx; i < allRows.length; i++) {
       const row = allRows[i];
@@ -416,12 +447,16 @@
         const gotAmt = parseAmount(buckets.got.join(' '));
         const balText = buckets.balance.join(' ');
         const balAmt = parseAmount(balText);
-        const parsedDate = parseDateStr(dateText) || parseDateStr(row.text);
+
+        // Parse date from Date column ONLY (prevents eating numbers from Notes)
+        const parsedDate = parseDateStr(dateText, reportYear);
         const rowRole = /\bsupplier\b/i.test(row.text)
           ? 'supplier'
           : /\bcustomer\b/i.test(row.text)
           ? 'customer'
           : headerInfo.role;
+
+        if (partyText) activePartyName = partyText;
 
         if (mode === 'party_summary') {
           if (partyText && (gaveAmt || gotAmt || balAmt)) {
@@ -468,7 +503,7 @@
         }
 
         if (parsedDate && (gaveAmt || gotAmt)) {
-          const pName = mode === 'all_transactions' ? (partyText || headerInfo.partyName) : headerInfo.partyName;
+          const pName = mode === 'all_transactions' ? (partyText || activePartyName) : headerInfo.partyName;
           const pPhone = mode === 'all_transactions' ? extractPhone(row.text) : headerInfo.phone;
           const rec = {
             partyName: pName,
@@ -482,7 +517,7 @@
           };
           records.push(rec);
           lastRecord = rec;
-        } else if (!parsedDate && !gaveAmt && !gotAmt && lastRecord && detailText && detailText.length < 120) {
+        } else if (!parsedDate && !gaveAmt && !gotAmt && lastRecord && detailText && detailText.length < 150) {
           if (!/^\d{1,2}:\d{2}\s*(am|pm)?$/i.test(detailText)) {
             lastRecord.note =
               lastRecord.note === 'Khatabook PDF Import'
@@ -491,21 +526,26 @@
           }
         }
       } else {
-        const parsedDate = parseDateStr(row.text);
+        // Fallback parser: take date from leftmost items, amounts ONLY from right half of page
+        const leftText = row.items.filter((it) => it.x < row.pageWidth * 0.35).map((it) => it.str).join(' ');
+        const parsedDate = parseDateStr(leftText, reportYear);
         if (!parsedDate) continue;
-        const amounts = [];
+
+        const rightAmounts = [];
         for (const it of row.items) {
-          const amt = parseAmount(it.str);
-          if (amt) amounts.push({ amt, x: it.x });
+          if (it.x >= row.pageWidth * 0.45) {
+            const amt = parseAmount(it.str);
+            if (amt) rightAmounts.push({ amt, x: it.x });
+          }
         }
-        if (amounts.length === 0) continue;
+        if (rightAmounts.length === 0) continue;
 
         const lowerRow = row.text.toLowerCase();
         const isGot = /\b(got|credit|cr|received|payment received|upi received)\b/.test(lowerRow);
-        const noteClean = row.text
-          .replace(/\b\d{1,2}[\s\-\/]+(?:[A-Za-z]{3,9}|\d{1,2}),?[\s\-\/]+\d{2,4}\b/, '')
-          .replace(/₹?\s*[\d,]+(?:\.\d{1,2})?/g, '')
-          .replace(/\s+/g, ' ')
+        const noteText = row.items
+          .filter((it) => it.x >= row.pageWidth * 0.18 && it.x < row.pageWidth * 0.55)
+          .map((it) => it.str)
+          .join(' ')
           .trim();
 
         records.push({
@@ -514,8 +554,8 @@
           role: headerInfo.role,
           date: parsedDate,
           type: isGot ? 'got' : 'gave',
-          amount: amounts[0].amt,
-          note: noteClean || 'Khatabook PDF Import',
+          amount: rightAmounts[0].amt,
+          note: noteText || 'Khatabook PDF Import',
           selected: true,
         });
       }
@@ -546,7 +586,7 @@
         role: fallbackRole || 'customer',
         date: d,
         type: isGot ? 'got' : 'gave',
-        amount: nums[0],
+        amount: nums[nums.length - 1],
         note: note || 'Khatabook Import',
         selected: true,
       });
@@ -555,7 +595,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // 5. Auto-Sync & Merge Engine (creates parties + records entries automatically)
+  // 5. Auto-Sync & Merge Engine
   // --------------------------------------------------------------------------
   function loadAppState() {
     const raw = localStorage.getItem(STORAGE_KEY);
