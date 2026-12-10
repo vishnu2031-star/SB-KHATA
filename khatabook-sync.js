@@ -1,4 +1,3 @@
-```javascript
 /* ============================================================================
  * SB KHATA — Khatabook PDF Sync & Past Records Importer (khatabook-sync.js)
  * Works 100% offline in the browser using PDF.js (no server upload required).
@@ -702,9 +701,9 @@
     style.textContent = `
       #kbPdfSyncBtn {
         position: fixed;
-        right: 14px;
-        bottom: 78px;
-        z-index: 45;
+        left: 14px;
+        bottom: 74px;
+        z-index: 60;
         display: flex;
         align-items: center;
         gap: 6px;
@@ -1021,4 +1020,3 @@
     injectUI();
   }
 })();
-```
