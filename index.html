@@ -126,7 +126,7 @@
     </form>
   </div>
 
-  <!-- Add Party Modal -->
+  <!-- Add / Edit Party Modal -->
   <div id="partyModal" class="fixed inset-0 z-30 hidden items-end justify-center bg-black/50 sm:items-center">
     <form id="partyForm" class="w-full max-w-md rounded-t-3xl bg-white p-5 sm:rounded-3xl">
       <h2 id="partyModalTitle" class="mb-3 text-lg font-bold">Add Customer</h2>
@@ -140,15 +140,19 @@
       <input id="partyUpi" type="text" placeholder="Their UPI ID (optional)" class="mb-4 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm" />
       <div class="flex gap-2">
         <button type="button" onclick="closeModal('partyModal')" class="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-medium">Cancel</button>
-        <button type="submit" class="flex-1 rounded-xl bg-[#b80054] py-2.5 text-sm font-semibold text-white">Save</button>
+        <button id="partySubmitBtn" type="submit" class="flex-1 rounded-xl bg-[#b80054] py-2.5 text-sm font-semibold text-white">Save</button>
       </div>
     </form>
   </div>
 
-  <!-- Add Entry Modal -->
+  <!-- Add / Edit Entry Modal (Debit in Red / Credit in Green) -->
   <div id="entryModal" class="fixed inset-0 z-30 hidden items-end justify-center bg-black/50 sm:items-center">
     <form id="entryForm" class="w-full max-w-md rounded-t-3xl bg-white p-5 sm:rounded-3xl">
-      <h2 id="entryModalTitle" class="mb-4 text-lg font-bold">Add Entry</h2>
+      <h2 id="entryModalTitle" class="mb-3 text-lg font-bold">Add Entry</h2>
+      <div class="mb-3 grid grid-cols-2 gap-2">
+        <button type="button" id="entryTypeGaveBtn" onclick="setEntryModalType('GAVE')" class="rounded-xl border py-2 text-xs font-extrabold">DEBIT • YOU GAVE</button>
+        <button type="button" id="entryTypeGotBtn" onclick="setEntryModalType('GOT')" class="rounded-xl border py-2 text-xs font-extrabold">CREDIT • YOU GOT</button>
+      </div>
       <input id="entryAmount" type="number" step="0.01" min="0.01" required placeholder="Amount in ₹" class="mb-3 w-full rounded-xl border border-slate-200 px-3.5 py-3 text-xl font-bold" />
       <label class="mb-1 block text-xs font-medium text-slate-500">Entry Date (Day / Month / Year)</label>
       <input id="entryDate" type="date" required class="mb-3 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm" />
@@ -160,6 +164,7 @@
       <input id="entryUtr" type="text" placeholder="UPI Ref / UTR Number (optional)" class="mb-4 hidden w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm" />
       <div class="flex gap-2">
         <button type="button" onclick="closeModal('entryModal')" class="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-medium">Cancel</button>
+        <button id="entryDeleteBtn" type="button" onclick="deleteEditingEntry()" class="hidden rounded-xl bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-600">Delete</button>
         <button id="entrySubmitBtn" type="submit" class="flex-1 rounded-xl py-2.5 text-sm font-semibold text-white">Save Entry</button>
       </div>
     </form>
@@ -171,8 +176,8 @@
       <h2 class="mb-1 text-lg font-bold">Record UPI Transaction</h2>
       <textarea id="upiSmsInput" rows="2" placeholder="Paste UPI SMS here to auto-fill..." oninput="parseUpiSms()" class="mb-3 w-full rounded-xl border border-blue-200 bg-blue-50/50 p-2.5 text-xs"></textarea>
       <div class="mb-3 flex gap-2">
-        <button type="button" id="upiTypeGot" onclick="setUpiType('GOT')" class="flex-1 rounded-xl border py-2 text-xs font-bold">RECEIVED (YOU GOT)</button>
-        <button type="button" id="upiTypeGave" onclick="setUpiType('GAVE')" class="flex-1 rounded-xl border py-2 text-xs font-bold">PAID (YOU GAVE)</button>
+        <button type="button" id="upiTypeGot" onclick="setUpiType('GOT')" class="flex-1 rounded-xl border py-2 text-xs font-bold">CREDIT (YOU GOT)</button>
+        <button type="button" id="upiTypeGave" onclick="setUpiType('GAVE')" class="flex-1 rounded-xl border py-2 text-xs font-bold">DEBIT (YOU GAVE)</button>
       </div>
       <select id="upiPartySelect" class="mb-3 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"></select>
       <input id="upiNewPartyName" type="text" placeholder="Or type new party name..." class="mb-3 hidden w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm" />
@@ -211,7 +216,7 @@
       <div class="flex items-center justify-between bg-[#0b4ea2] px-4 py-3.5 text-white">
         <div>
           <h2 class="text-sm font-extrabold">Auto-Sync Khatabook PDF</h2>
-          <p class="text-[11px] text-blue-100">Automatically adds parties &amp; past entries from 1 or more PDFs</p>
+          <p class="text-[11px] text-blue-100">Records Debit in Red &amp; Credit in Green automatically</p>
         </div>
         <button type="button" onclick="closeModal('kbPdfModal')" class="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-sm font-bold">✕</button>
       </div>
@@ -248,11 +253,24 @@
     </div>
   </div>
 
+  <!-- Exit Confirmation Modal (when Back is pressed on Home Screen) -->
+  <div id="exitConfirmModal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-black/60 p-6">
+    <div class="w-full max-w-xs rounded-3xl bg-white p-5 text-center text-slate-800 shadow-2xl">
+      <h2 class="text-base font-extrabold text-slate-900">Exit SB KHATA?</h2>
+      <p class="mt-1.5 text-xs text-slate-500">Are you sure you want to leave the app?</p>
+      <div class="mt-4 flex gap-2">
+        <button type="button" onclick="cancelExitApp()" class="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-bold text-slate-700">Stay</button>
+        <button type="button" onclick="confirmExitApp()" class="flex-1 rounded-xl bg-rose-600 py-2.5 text-sm font-bold text-white">Exit</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const STATE_KEY = 'sb_khata_firms_v2';
     const KB_UNDO_KEY = 'sb_khata_pre_pdf_sync_backup';
     const DRIVE_BACKUP_NAME = 'SB_KHATA_CLOUD_BACKUP.json';
     const AVATAR_COLORS = ['bg-indigo-700', 'bg-teal-600', 'bg-pink-600', 'bg-amber-600', 'bg-green-600', 'bg-orange-600', 'bg-blue-600', 'bg-rose-500'];
+    const ALL_MODALS = ['exitConfirmModal', 'kbPdfModal', 'forgotPinModal', 'pinSetupModal', 'settingsModal', 'firmsModal', 'partyModal', 'entryModal', 'upiModal'];
 
     function normalizeStateCase(st) {
       if (!st || !Array.isArray(st.firms)) return st;
@@ -298,13 +316,15 @@
     const getActiveFirm = () => state.firms.find(f => f.id === state.activeFirmId) || state.firms[0];
 
     let activeTab = 'CUSTOMER', bottomNav = 'PARTIES', selectedId = null, searchQuery = '', filterMode = 'ALL', showFilterBar = false, monthFilter = 'ALL';
-    let formRole = 'CUSTOMER', currentEntryType = 'GAVE', upiEntryType = 'GOT', editingFirmId = null, tempFirmPhoto = '', isListening = false;
+    let formRole = 'CUSTOMER', currentEntryType = 'GAVE', upiEntryType = 'GOT', editingFirmId = null, editingPartyId = null, editingTxId = null, tempFirmPhoto = '', isListening = false;
     let isLocked = Boolean(state.security?.lockEnabled && state.security?.pin), enteredPin = '', pendingResetCode = null, pendingResetExpiry = 0;
+    let allowAppExit = false;
 
     const esc = (s = '') => String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
     const fmt = (n) => Number(n || 0).toLocaleString('en-IN');
     const calcBal = (txs) => txs.reduce((sum, t) => t.type === 'GAVE' ? sum + Number(t.amount) : sum - Number(t.amount), 0);
     const todayYmd = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+    const isoToYmd = (iso) => { const d = new Date(iso || Date.now()); return isNaN(d) ? todayYmd() : `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
     const toMonthKey = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; };
     const formatMonthLabel = (ym) => ym === 'ALL' ? 'All Months' : new Date(Number(ym.split('-')[0]), Number(ym.split('-')[1])-1, 1).toLocaleString('en-IN', { month:'short', year:'numeric' });
     const formatEntryDate = (iso) => new Date(iso).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' });
@@ -323,7 +343,49 @@
     function openModal(id) { const el = document.getElementById(id); el.classList.remove('hidden'); el.classList.add('flex'); }
     function closeModal(id) { const el = document.getElementById(id); el.classList.add('hidden'); el.classList.remove('flex'); }
 
-    // --- Built-in Khatabook PDF Auto-Sync ---
+    // --- Hardware Back Button Guard (Go to Home Screen first, Ask before Exit) ---
+    function pushBackGuard() {
+      try { history.pushState({ sbGuard: true }, '', location.href); } catch (_) {}
+    }
+    function getOpenModalId() {
+      return ALL_MODALS.find(id => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains('hidden');
+      }) || null;
+    }
+    function cancelExitApp() {
+      closeModal('exitConfirmModal');
+      pushBackGuard();
+    }
+    function confirmExitApp() {
+      allowAppExit = true;
+      closeModal('exitConfirmModal');
+      history.go(-2);
+      setTimeout(() => { try { window.close(); } catch (_) {} }, 150);
+    }
+    window.addEventListener('popstate', () => {
+      if (allowAppExit) return;
+      const openM = getOpenModalId();
+      if (openM) {
+        closeModal(openM);
+        pushBackGuard();
+        return;
+      }
+      if (selectedId !== null || bottomNav !== 'PARTIES' || activeTab !== 'CUSTOMER') {
+        selectedId = null;
+        bottomNav = 'PARTIES';
+        activeTab = 'CUSTOMER';
+        filterMode = 'ALL';
+        render();
+        pushBackGuard();
+        return;
+      }
+      // Already on first-look home screen -> ask before exit
+      openModal('exitConfirmModal');
+      pushBackGuard();
+    });
+
+    // --- Built-in Khatabook PDF Auto-Sync (Debit=GAVE Red, Credit=GOT Green) ---
     const KB_MONTHS = { jan:1, january:1, feb:2, february:2, mar:3, march:3, apr:4, april:4, may:5, jun:6, june:6, jul:7, july:7, aug:8, august:8, sep:9, sept:9, september:9, oct:10, october:10, nov:11, november:11, dec:12, december:12 };
     let kbParsedRecords = [];
 
@@ -442,11 +504,21 @@
           const gave = kbParseAmt(b.gave.join(' ')), got = kbParseAmt(b.got.join(' '));
           const note = b.details.join(' ').trim();
           const rRole = /\bsupplier\b/i.test(row.text) ? 'SUPPLIER' : /\bcustomer\b/i.test(row.text) ? 'CUSTOMER' : headerRole;
+          const targetName = cols.party !== undefined ? (pName || activeParty) : headerParty;
+          const targetPhone = cols.party !== undefined ? kbExtractPhone(row.text) : headerPhone;
+
           if (dStr && (gave || got)) {
-            lastRec = { partyName: cols.party !== undefined ? (pName || activeParty) : headerParty, phone: cols.party !== undefined ? kbExtractPhone(row.text) : headerPhone, role: rRole, date: dStr, type: gave ? 'GAVE' : 'GOT', amount: gave || got, note: note || 'Khatabook PDF Import', selected: true };
-            records.push(lastRec);
+            // Record Debit (GAVE - Red) and/or Credit (GOT - Green) exactly as in the PDF columns
+            if (gave) {
+              lastRec = { partyName: targetName, phone: targetPhone, role: rRole, date: dStr, type: 'GAVE', amount: gave, note: note || 'Debit (Khatabook PDF)', selected: true };
+              records.push(lastRec);
+            }
+            if (got) {
+              lastRec = { partyName: targetName, phone: targetPhone, role: rRole, date: dStr, type: 'GOT', amount: got, note: note || 'Credit (Khatabook PDF)', selected: true };
+              records.push(lastRec);
+            }
           } else if (!dStr && !gave && !got && lastRec && note && note.length < 150 && !/^\d{1,2}:\d{2}/.test(note)) {
-            lastRec.note = lastRec.note === 'Khatabook PDF Import' ? note : `${lastRec.note} ${note}`.trim();
+            lastRec.note = /^(Debit|Credit) \(Khatabook PDF\)$/.test(lastRec.note) ? note : `${lastRec.note} ${note}`.trim();
           }
         } else {
           const left = row.items.filter(it => it.x < row.w * 0.35).map(it => it.str).join(' ');
@@ -515,8 +587,8 @@
           document.getElementById('kbPdfReview').classList.remove('hidden');
           const gave = all.filter(r => r.type === 'GAVE').reduce((s, r) => s + r.amount, 0);
           const got = all.filter(r => r.type === 'GOT').reduce((s, r) => s + r.amount, 0);
-          document.getElementById('kbPdfTotals').innerHTML = `<div class="rounded-lg bg-rose-50 p-1.5 text-[11px] font-bold text-rose-700">Gave<br/>₹${fmt(gave)}</div><div class="rounded-lg bg-emerald-50 p-1.5 text-[11px] font-bold text-emerald-700">Got<br/>₹${fmt(got)}</div><div class="rounded-lg bg-slate-100 p-1.5 text-[11px] font-bold text-slate-700">Entries<br/>${all.length}</div>`;
-          document.getElementById('kbPdfRows').innerHTML = all.map(r => `<div class="flex items-center justify-between border-b border-slate-100 px-2.5 py-2 text-xs"><div><p class="font-bold">${esc(r.partyName)} <span class="text-[10px] text-slate-400">(${r.role})</span></p><p class="text-[10px] text-slate-500">${r.date} • ${esc(r.note)}</p></div><span class="font-bold ${r.type==='GAVE'?'text-rose-600':'text-emerald-600'}">₹${fmt(r.amount)} ${r.type}</span></div>`).join('');
+          document.getElementById('kbPdfTotals').innerHTML = `<div class="rounded-lg bg-rose-50 p-1.5 text-[11px] font-bold text-rose-700">Debit (Red)<br/>₹${fmt(gave)}</div><div class="rounded-lg bg-emerald-50 p-1.5 text-[11px] font-bold text-emerald-700">Credit (Green)<br/>₹${fmt(got)}</div><div class="rounded-lg bg-slate-100 p-1.5 text-[11px] font-bold text-slate-700">Entries<br/>${all.length}</div>`;
+          document.getElementById('kbPdfRows').innerHTML = all.map(r => `<div class="flex items-center justify-between border-b border-slate-100 px-2.5 py-2 text-xs"><div><p class="font-bold">${esc(r.partyName)} <span class="text-[10px] text-slate-400">(${r.role})</span></p><p class="text-[10px] text-slate-500">${r.date} • ${esc(r.note)}</p></div><span class="font-bold ${r.type==='GAVE'?'text-rose-600':'text-emerald-600'}">₹${fmt(r.amount)} ${r.type==='GAVE'?'Debit':'Credit'}</span></div>`).join('');
         }
       } catch (err) {
         stEl.textContent = 'Error reading PDF: ' + (err.message || err);
@@ -743,7 +815,7 @@
       } else alert('Direct Contact Picker works in Google Chrome on Android. Please type name & number below.');
     }
 
-    // --- Firms & Parties ---
+    // --- Firms & Parties (Add + Edit) ---
     function openFirmsModal() { document.getElementById('firmSearchInput').value = ''; renderFirmsList(); openModal('firmsModal'); }
     function renderFirmsList() {
       const q = (document.getElementById('firmSearchInput').value || '').trim().toLowerCase();
@@ -787,19 +859,81 @@
 
     function setFormRole(role) {
       formRole = role;
-      document.getElementById('partyModalTitle').textContent = role === 'CUSTOMER' ? 'Add New Customer' : 'Add New Supplier';
+      const prefix = editingPartyId ? 'Edit' : 'Add New';
+      document.getElementById('partyModalTitle').textContent = `${prefix} ${role === 'CUSTOMER' ? 'Customer' : 'Supplier'}`;
       document.getElementById('roleBtnCustomer').className = `flex-1 rounded-xl border py-2 text-xs font-bold ${role==='CUSTOMER'?'bg-[#0b4ea2] text-white border-[#0b4ea2]':'bg-white text-slate-600 border-slate-200'}`;
       document.getElementById('roleBtnSupplier').className = `flex-1 rounded-xl border py-2 text-xs font-bold ${role==='SUPPLIER'?'bg-[#0b4ea2] text-white border-[#0b4ea2]':'bg-white text-slate-600 border-slate-200'}`;
     }
-    function openAddParty() { document.getElementById('partyName').value = ''; document.getElementById('partyPhone').value = ''; document.getElementById('partyUpi').value = ''; setFormRole(activeTab); openModal('partyModal'); }
+    function openAddParty() {
+      editingPartyId = null;
+      document.getElementById('partyName').value = '';
+      document.getElementById('partyPhone').value = '';
+      document.getElementById('partyUpi').value = '';
+      document.getElementById('partySubmitBtn').textContent = 'Save';
+      setFormRole(activeTab);
+      openModal('partyModal');
+    }
+    function openEditParty(pid) {
+      const p = getActiveFirm().parties.find(x => x.id === pid);
+      if (!p) return;
+      editingPartyId = pid;
+      document.getElementById('partyName').value = p.name || '';
+      document.getElementById('partyPhone').value = p.phone || '';
+      document.getElementById('partyUpi').value = p.upiId || '';
+      document.getElementById('partySubmitBtn').textContent = 'Update Party';
+      setFormRole(p.role || 'CUSTOMER');
+      openModal('partyModal');
+    }
+
+    // --- Entries (Add + Edit, Debit Red / Credit Green) ---
     function toggleUtrField() { document.getElementById('entryUtr').classList.toggle('hidden', !document.getElementById('entryIsUpi').checked); }
-    function openEntryModal(type, amt = '', note = '', isUpi = false) {
+    function setEntryModalType(type) {
       currentEntryType = type;
-      document.getElementById('entryModalTitle').textContent = type === 'GAVE' ? 'You Gave (Udhaar / Paid)' : 'You Got (Payment Received)';
+      const isEdit = Boolean(editingTxId);
+      document.getElementById('entryModalTitle').textContent = isEdit
+        ? (type === 'GAVE' ? 'Edit Debit Entry (Red)' : 'Edit Credit Entry (Green)')
+        : (type === 'GAVE' ? 'Debit — You Gave (Red)' : 'Credit — You Got (Green)');
+      document.getElementById('entryTypeGaveBtn').className = `rounded-xl border py-2 text-xs font-extrabold ${type==='GAVE'?'border-rose-600 bg-rose-600 text-white':'border-rose-200 bg-rose-50 text-rose-600'}`;
+      document.getElementById('entryTypeGotBtn').className = `rounded-xl border py-2 text-xs font-extrabold ${type==='GOT'?'border-emerald-600 bg-emerald-600 text-white':'border-emerald-200 bg-emerald-50 text-emerald-600'}`;
       document.getElementById('entrySubmitBtn').className = `flex-1 rounded-xl py-2.5 text-sm font-semibold text-white ${type==='GAVE'?'bg-rose-600':'bg-emerald-600'}`;
-      document.getElementById('entryAmount').value = amt; document.getElementById('entryDate').value = todayYmd();
-      document.getElementById('entryNote').value = note; document.getElementById('entryIsUpi').checked = isUpi; document.getElementById('entryUtr').value = '';
-      toggleUtrField(); openModal('entryModal'); setTimeout(() => document.getElementById('entryAmount').focus(), 50);
+      document.getElementById('entrySubmitBtn').textContent = isEdit ? 'Update Entry' : 'Save Entry';
+    }
+    function openEntryModal(type, amt = '', note = '', isUpi = false) {
+      editingTxId = null;
+      document.getElementById('entryDeleteBtn').classList.add('hidden');
+      document.getElementById('entryAmount').value = amt;
+      document.getElementById('entryDate').value = todayYmd();
+      document.getElementById('entryNote').value = note;
+      document.getElementById('entryIsUpi').checked = isUpi;
+      document.getElementById('entryUtr').value = '';
+      setEntryModalType(type);
+      toggleUtrField();
+      openModal('entryModal');
+      setTimeout(() => document.getElementById('entryAmount').focus(), 50);
+    }
+    function openEditEntryModal(pid, tid) {
+      const p = getActiveFirm().parties.find(x => x.id === pid);
+      const tx = p?.transactions.find(t => t.id === tid);
+      if (!tx) return;
+      editingTxId = tid;
+      document.getElementById('entryDeleteBtn').classList.remove('hidden');
+      document.getElementById('entryAmount').value = tx.amount;
+      document.getElementById('entryDate').value = isoToYmd(tx.date);
+      document.getElementById('entryNote').value = tx.note || '';
+      document.getElementById('entryIsUpi').checked = tx.mode === 'UPI';
+      document.getElementById('entryUtr').value = tx.utr || '';
+      setEntryModalType(tx.type === 'GOT' ? 'GOT' : 'GAVE');
+      toggleUtrField();
+      openModal('entryModal');
+    }
+    function deleteEditingEntry() {
+      if (!selectedId || !editingTxId || !confirm('Delete this entry permanently?')) return;
+      const f = getActiveFirm();
+      f.parties = f.parties.map(p => p.id === selectedId ? { ...p, transactions: p.transactions.filter(t => t.id !== editingTxId) } : p);
+      editingTxId = null;
+      saveState();
+      closeModal('entryModal');
+      render();
     }
 
     function setUpiType(type) {
@@ -854,8 +988,7 @@
     function setFilter(m) { filterMode = m; render(); }
     function toggleFilterBar() { showFilterBar = !showFilterBar; render(); }
     function setMonthFilter(v) { monthFilter = v; render(); }
-    function deleteParty(id) { if (!confirm('Delete this party?')) return; const f = getActiveFirm(); f.parties = f.parties.filter(p => p.id !== id); selectedId = null; saveState(); render(); }
-    function deleteTransaction(pid, tid) { const f = getActiveFirm(); f.parties = f.parties.map(p => p.id === pid ? { ...p, transactions: p.transactions.filter(t => t.id !== tid) } : p); saveState(); render(); }
+    function deleteParty(id) { if (!confirm('Delete this party and all entries?')) return; const f = getActiveFirm(); f.parties = f.parties.filter(p => p.id !== id); selectedId = null; saveState(); render(); }
 
     function sendWhatsAppReminder(pid = selectedId, ev = null) {
       if (ev) ev.stopPropagation();
@@ -875,7 +1008,7 @@
         [...p.transactions].sort((a, b) => new Date(b.date) - new Date(a.date)).forEach(t => {
           if (partyOnly && monthFilter !== 'ALL' && toMonthKey(t.date) !== monthFilter) return;
           if (t.type === 'GAVE') totalGave += Number(t.amount); else totalGot += Number(t.amount);
-          const det = `${t.note || (t.type==='GAVE'?'You gave':'You got')}${t.mode==='UPI'?' [UPI]':''}${t.utr?' UTR:'+t.utr:''}`;
+          const det = `${t.note || (t.type==='GAVE'?'Debit':'Credit')}${t.mode==='UPI'?' [UPI]':''}${t.utr?' UTR:'+t.utr:''}`;
           rows.push(partyOnly ? [formatEntryDate(t.date), det, t.type==='GAVE'?`Rs. ${fmt(t.amount)}`:'-', t.type==='GOT'?`Rs. ${fmt(t.amount)}`:'-'] : [formatEntryDate(t.date), p.name, det, t.type==='GAVE'?`Rs. ${fmt(t.amount)}`:'-', t.type==='GOT'?`Rs. ${fmt(t.amount)}`:'-']);
         });
       });
@@ -894,10 +1027,10 @@
       const sub = partyOnly ? `Statement: ${partyOnly.name} (${formatMonthLabel(monthFilter)})` : `${activeTab==='CUSTOMER'?'Customers':'Suppliers'} Statement`;
       doc.text(sub, 37, 26); doc.text(`Date: ${formatEntryDate(new Date().toISOString())}`, 196, 26, { align:'right' });
       doc.setTextColor(30, 41, 59); doc.setFontSize(10); doc.setFont(undefined, 'bold');
-      doc.text(`Total Gave: Rs. ${fmt(totalGave)}  |  Total Got: Rs. ${fmt(totalGot)}  |  ${netLabel}`, 14, 39);
+      doc.text(`Total Debit: Rs. ${fmt(totalGave)}  |  Total Credit: Rs. ${fmt(totalGot)}  |  ${netLabel}`, 14, 39);
       doc.autoTable({
         startY: 45,
-        head: [partyOnly ? ['Date', 'Details', 'You Gave', 'You Got'] : ['Date', 'Party', 'Details', 'You Gave', 'You Got']],
+        head: [partyOnly ? ['Date', 'Details', 'Debit (-)', 'Credit (+)'] : ['Date', 'Party', 'Details', 'Debit (-)', 'Credit (+)']],
         body: rows.length ? rows : [partyOnly ? ['-', 'No entries', '-', '-'] : ['-', '-', 'No entries', '-', '-']],
         theme: 'grid', headStyles: { fillColor: [11, 78, 162], textColor: 255, fontSize: 9 }, styles: { fontSize: 8.5, cellPadding: 3 }
       });
@@ -915,8 +1048,8 @@
       const rec = new SR(); rec.lang = 'en-IN'; rec.interimResults = false; isListening = true; render();
       rec.onresult = (e) => {
         const text = e.results[0][0].transcript.trim(), amt = (text.match(/\d+(?:\.\d+)?/) || [''])[0];
-        const isGot = /\b(got|received|paid|jama|mila|liya)\b/i.test(text), isUpi = /\b(upi|gpay|phonepe|paytm|online)\b/i.test(text);
-        const note = text.replace(/\d+(?:\.\d+)?/, '').replace(/\b(rupees|rs|inr|gave|got|received|paid|udhaar|jama|diya|mila|liya)\b/gi, '').replace(/\s+/g,' ').trim();
+        const isGot = /\b(got|received|paid|jama|mila|liya|credit)\b/i.test(text), isUpi = /\b(upi|gpay|phonepe|paytm|online)\b/i.test(text);
+        const note = text.replace(/\d+(?:\.\d+)?/, '').replace(/\b(rupees|rs|inr|gave|got|received|paid|udhaar|jama|diya|mila|liya|debit|credit)\b/gi, '').replace(/\s+/g,' ').trim();
         isListening = false; render(); openEntryModal(isGot ? 'GOT' : 'GAVE', amt, note || text, isUpi);
       };
       rec.onerror = rec.onend = () => { isListening = false; render(); }; rec.start();
@@ -957,15 +1090,41 @@
     document.getElementById('partyForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const name = document.getElementById('partyName').value.trim(); if (!name) return;
-      const created = { id: 'p_' + Date.now(), role: formRole, name, phone: document.getElementById('partyPhone').value.trim(), upiId: document.getElementById('partyUpi').value.trim(), transactions: [] };
-      getActiveFirm().parties.unshift(created); activeTab = formRole; saveState(); closeModal('partyModal'); selectedId = created.id; render();
+      const phone = document.getElementById('partyPhone').value.trim();
+      const upiId = document.getElementById('partyUpi').value.trim();
+      const firm = getActiveFirm();
+      if (editingPartyId) {
+        firm.parties = firm.parties.map(p => p.id === editingPartyId ? { ...p, role: formRole, name, phone, upiId } : p);
+        activeTab = formRole;
+        editingPartyId = null;
+      } else {
+        const created = { id: 'p_' + Date.now(), role: formRole, name, phone, upiId, transactions: [] };
+        firm.parties.unshift(created);
+        activeTab = formRole;
+        selectedId = created.id;
+      }
+      saveState(); closeModal('partyModal'); render();
     });
     document.getElementById('entryForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const amt = Number(document.getElementById('entryAmount').value); if (!amt || amt <= 0 || !selectedId) return;
       const isUpi = document.getElementById('entryIsUpi').checked;
-      const tx = { id: 't_' + Date.now(), type: currentEntryType, amount: amt, note: document.getElementById('entryNote').value.trim(), mode: isUpi ? 'UPI' : 'CASH', utr: isUpi ? document.getElementById('entryUtr').value.trim() : '', date: ymdToIso(document.getElementById('entryDate').value) };
-      const f = getActiveFirm(); f.parties = f.parties.map(p => p.id === selectedId ? { ...p, transactions: [tx, ...p.transactions] } : p);
+      const payload = {
+        type: currentEntryType,
+        amount: amt,
+        note: document.getElementById('entryNote').value.trim(),
+        mode: isUpi ? 'UPI' : 'CASH',
+        utr: isUpi ? document.getElementById('entryUtr').value.trim() : '',
+        date: ymdToIso(document.getElementById('entryDate').value)
+      };
+      const f = getActiveFirm();
+      if (editingTxId) {
+        f.parties = f.parties.map(p => p.id === selectedId ? { ...p, transactions: p.transactions.map(t => t.id === editingTxId ? { ...t, ...payload } : t) } : p);
+        editingTxId = null;
+      } else {
+        const tx = { id: 't_' + Date.now(), ...payload };
+        f.parties = f.parties.map(p => p.id === selectedId ? { ...p, transactions: [tx, ...p.transactions] } : p);
+      }
       saveState(); closeModal('entryModal'); render();
     });
     document.getElementById('upiForm').addEventListener('submit', (e) => {
@@ -992,11 +1151,15 @@
         const bal = calcBal(visibleTxs);
         app.innerHTML = `
           <header class="sticky top-0 z-10 flex items-center justify-between bg-[#0b4ea2] px-4 py-3 text-white">
-            <div class="flex items-center gap-3">
+            <div class="flex min-w-0 items-center gap-2.5">
               <button onclick="selectParty(null)" class="rounded-lg bg-white/15 px-2.5 py-1 text-sm font-bold">←</button>
-              <div><h1 class="font-bold leading-tight">${esc(activeParty.name)}</h1><p class="text-[11px] text-blue-100">${esc(firm.name)} • ${activeParty.role==='SUPPLIER'?'Supplier':'Customer'}</p></div>
+              <div class="min-w-0">
+                <h1 class="truncate font-bold leading-tight">${esc(activeParty.name)}</h1>
+                <p class="truncate text-[11px] text-blue-100">${esc(firm.name)} • ${activeParty.role==='SUPPLIER'?'Supplier':'Customer'}${activeParty.phone?' • '+esc(activeParty.phone):''}</p>
+              </div>
             </div>
-            <div class="flex gap-1.5">
+            <div class="flex shrink-0 gap-1.5">
+              <button onclick="openEditParty('${activeParty.id}')" class="rounded-lg bg-white/15 px-2.5 py-1.5 text-xs font-semibold">✏️ Edit</button>
               <button onclick="exportReportPdf(getActiveFirm().parties.find(x=>x.id==='${activeParty.id}'))" class="rounded-lg bg-white/15 px-2.5 py-1.5 text-xs font-semibold">📄 PDF</button>
               <button onclick="deleteParty('${activeParty.id}')" class="rounded-lg bg-rose-600 px-2.5 py-1.5 text-xs font-semibold">Del</button>
             </div>
@@ -1010,29 +1173,38 @@
               </div>
             </div>
             <div class="mb-3 flex items-center justify-between">
-              <span class="text-xs font-semibold text-slate-500">Filter Month:</span>
+              <span class="text-xs font-semibold text-slate-500">Tap any entry to edit</span>
               <select onchange="setMonthFilter(this.value)" class="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold">
                 <option value="ALL" ${monthFilter==='ALL'?'selected':''}>All Months (${sortedTxs.length})</option>
                 ${months.map(m => `<option value="${m}" ${monthFilter===m?'selected':''}>${formatMonthLabel(m)}</option>`).join('')}
               </select>
             </div>
+            ${visibleTxs.length ? `
+              <div class="mb-1.5 grid grid-cols-12 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <div class="col-span-6">Entries</div>
+                <div class="col-span-3 text-right text-rose-600">Debit</div>
+                <div class="col-span-3 text-right text-emerald-600">Credit</div>
+              </div>
+            ` : ''}
             ${!visibleTxs.length ? `<p class="py-10 text-center text-sm text-slate-400">No entries yet.</p>` : `<div class="space-y-2">${visibleTxs.map(t => `
-              <div class="flex items-center justify-between rounded-2xl bg-white p-3.5 shadow-xs">
-                <div>
-                  <p class="text-sm font-semibold text-slate-800">${esc(t.note||(t.type==='GAVE'?'You gave':'You got'))} ${t.mode==='UPI'?'<span class="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-blue-700">UPI</span>':''}</p>
-                  <p class="text-[11px] text-slate-500">📅 ${formatEntryDate(t.date)}${t.utr?' • UTR: '+esc(t.utr):''}</p>
+              <div onclick="openEditEntryModal('${activeParty.id}','${t.id}')" class="grid cursor-pointer grid-cols-12 items-center overflow-hidden rounded-2xl bg-white shadow-xs active:bg-slate-50">
+                <div class="col-span-6 p-3">
+                  <p class="text-xs font-semibold text-slate-800">${esc(t.note||(t.type==='GAVE'?'Debit':'Credit'))} ${t.mode==='UPI'?'<span class="rounded bg-blue-100 px-1 py-0.5 text-[9px] font-bold text-blue-700">UPI</span>':''}</p>
+                  <p class="mt-0.5 text-[10px] text-slate-500">📅 ${formatEntryDate(t.date)}${t.utr?' • UTR: '+esc(t.utr):''}</p>
                 </div>
-                <div class="flex items-center gap-3">
-                  <span class="font-bold ${t.type==='GAVE'?'text-rose-600':'text-emerald-600'}">${t.type==='GAVE'?'-':'+'}₹${fmt(t.amount)}</span>
-                  <button onclick="deleteTransaction('${activeParty.id}','${t.id}')" class="text-xs text-slate-300 hover:text-rose-500">✕</button>
+                <div class="col-span-3 flex h-full items-center justify-end bg-rose-50/60 px-2.5 py-3 text-right text-xs font-extrabold text-rose-600">
+                  ${t.type==='GAVE' ? '₹' + fmt(t.amount) : ''}
+                </div>
+                <div class="col-span-3 flex h-full items-center justify-end bg-emerald-50/60 px-2.5 py-3 text-right text-xs font-extrabold text-emerald-600">
+                  ${t.type==='GOT' ? '₹' + fmt(t.amount) : ''}
                 </div>
               </div>`).join('')}</div>`}
           </main>
           <div class="fixed right-0 bottom-0 left-0 mx-auto flex max-w-md items-center gap-2 border-t border-slate-200 bg-white p-3">
-            <button onclick="openEntryModal('GAVE')" class="flex-1 rounded-xl bg-rose-600 py-3 text-xs font-bold text-white">+ YOU GAVE</button>
+            <button onclick="openEntryModal('GAVE')" class="flex-1 rounded-xl bg-rose-600 py-3 text-xs font-bold text-white">+ DEBIT (GAVE)</button>
             <button onclick="startVoiceEntry()" class="rounded-xl px-3 py-3 text-sm font-bold text-white ${isListening?'animate-pulse bg-amber-500':'bg-[#0b4ea2]'}">${isListening?'...':'🎤'}</button>
             <button onclick="openUpiModal('${activeParty.id}')" class="rounded-xl bg-teal-700 px-3 py-3 text-xs font-bold text-white">UPI</button>
-            <button onclick="openEntryModal('GOT')" class="flex-1 rounded-xl bg-emerald-600 py-3 text-xs font-bold text-white">+ YOU GOT</button>
+            <button onclick="openEntryModal('GOT')" class="flex-1 rounded-xl bg-emerald-600 py-3 text-xs font-bold text-white">+ CREDIT (GOT)</button>
           </div>`;
         return;
       }
@@ -1052,7 +1224,7 @@
             <!-- Khatabook PDF Auto-Sync Card -->
             <div class="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 shadow-xs">
               <h3 class="mb-1 text-sm font-bold text-slate-800">📄 Sync Past Records from Khatabook PDF</h3>
-              <p class="mb-2.5 text-xs text-slate-600">Select 1 or more Khatabook PDFs to automatically add customers/suppliers and all past entries.</p>
+              <p class="mb-2.5 text-xs text-slate-600">Select 1 or more Khatabook PDFs to automatically add customers/suppliers and all Debit (Red) / Credit (Green) entries.</p>
               <button onclick="openKbPdfModal()" class="w-full rounded-xl bg-[#9b1c1c] py-2.5 text-xs font-extrabold text-white">📂 Auto-Sync Khatabook PDF</button>
             </div>
 
@@ -1109,8 +1281,8 @@
           </header>
           <main class="flex-1 p-4 pb-24">
             <div class="mb-4 grid grid-cols-2 divide-x divide-slate-200 rounded-2xl bg-white p-4 shadow-sm">
-              <div class="pr-3"><p class="text-xs text-slate-500">UPI Received</p><p class="mt-1 text-xl font-bold text-emerald-600">₹${fmt(inAmt)}</p></div>
-              <div class="pl-4"><p class="text-xs text-slate-500">UPI Paid</p><p class="mt-1 text-xl font-bold text-rose-600">₹${fmt(outAmt)}</p></div>
+              <div class="pr-3"><p class="text-xs text-slate-500">UPI Credit (Got)</p><p class="mt-1 text-xl font-bold text-emerald-600">₹${fmt(inAmt)}</p></div>
+              <div class="pl-4"><p class="text-xs text-slate-500">UPI Debit (Gave)</p><p class="mt-1 text-xl font-bold text-rose-600">₹${fmt(outAmt)}</p></div>
             </div>
             <button onclick="openUpiModal()" class="mb-4 w-full rounded-2xl bg-[#0d7477] py-3 text-sm font-bold text-white">⚡ Paste UPI SMS / Record UPI</button>
             ${!upiEntries.length ? `<p class="py-10 text-center text-sm text-slate-400">No UPI transactions yet.</p>` : `<div class="space-y-2">${upiEntries.map(t => `
@@ -1202,6 +1374,7 @@
       saveState(); render();
     };
 
+    pushBackGuard();
     syncAuthOverlays();
     render();
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
