@@ -101,23 +101,25 @@
     // Fallback inspection of inline script if live arrays are empty
     if (src) {
       if (!sampleFirm || !(sampleFirm[schema.partyArrayKey] || []).length) {
-        if (/\.suppliers\b/.test(src) && /suppliers\s*:\s*\[/.test(src)) {
+        if (/suppliers\s*:\s*\[/.test(src)) {
           schema.hasSeparateSuppliers = true;
         }
-        if (/partyType\s*:\s*['"](customer|supplier)['"]/.test(src)) {
+        if (/\.partyType\b|partyType\s*[:=]/.test(src)) {
           schema.partyRoleKey = 'partyType';
-        } else if (/type\s*:\s*['"]supplier['"]/.test(src) && !/role\s*:\s*['"]supplier['"]/.test(src)) {
+        } else if (/\.type\s*===?\s*['"](customer|supplier)['"]|type\s*:\s*['"](customer|supplier)['"]/.test(src)) {
           schema.partyRoleKey = 'type';
+        } else if (/\.role\s*===?\s*['"](customer|supplier)['"]|role\s*:\s*['"](customer|supplier)['"]/.test(src)) {
+          schema.partyRoleKey = 'role';
         }
         if (/\.entries\b/.test(src) && !/\.transactions\b/.test(src)) {
           schema.txArrayKey = 'entries';
         } else if (/\.txns\b/.test(src) && !/\.transactions\b/.test(src)) {
           schema.txArrayKey = 'txns';
         }
-        if (/type\s*===?\s*['"]give['"]/.test(src) && !/type\s*===?\s*['"]gave['"]/.test(src)) {
+        if (/===?\s*['"]give['"]|:\s*['"]give['"]/.test(src) && !/===?\s*['"]gave['"]|:\s*['"]gave['"]/.test(src)) {
           schema.gaveValue = 'give';
           schema.gotValue = 'get';
-        } else if (/type\s*===?\s*['"]debit['"]/.test(src) && !/type\s*===?\s*['"]gave['"]/.test(src)) {
+        } else if (/===?\s*['"]debit['"]|:\s*['"]debit['"]/.test(src) && !/===?\s*['"]gave['"]|:\s*['"]gave['"]/.test(src)) {
           schema.gaveValue = 'debit';
           schema.gotValue = 'credit';
         }
@@ -632,7 +634,8 @@
 
       // Find existing party by phone or case-insensitive name
       let party = partyList.find((p) => {
-        const sameRole = schema.hasSeparateSuppliers || !p[schema.partyRoleKey] || p[schema.partyRoleKey] === accountRole;
+        const pRole = p[schema.partyRoleKey] || p.type || p.role || p.partyType;
+        const sameRole = schema.hasSeparateSuppliers || !pRole || pRole === accountRole;
         if (!sameRole) return false;
         if (rec.phone && p.phone && p.phone.replace(/\D/g, '').endsWith(rec.phone)) return true;
         return (p.name || '').trim().toLowerCase() === pName.toLowerCase();
@@ -647,6 +650,9 @@
         };
         if (!schema.hasSeparateSuppliers) {
           party[schema.partyRoleKey] = accountRole;
+          party.type = accountRole;
+          party.role = accountRole;
+          party.partyType = accountRole;
         }
         party[schema.txArrayKey] = [];
         partyList.push(party);
